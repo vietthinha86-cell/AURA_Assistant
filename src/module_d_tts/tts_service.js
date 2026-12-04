@@ -24,6 +24,7 @@ export class EdgeTTSService extends ITTSProvider {
     this.voiceEn = config.voiceEn || 'en-US-AriaNeural';
     this.rate = config.rate || '+10%';
     this.pitch = config.pitch || '+0Hz';
+    this.playbackRate = Math.max(0.8, Math.min(1.4, Number(config.playbackRate) || 1.0));
     this.currentAudio = null;
     this.reqCounter = 0;
     this.playbackSessionId = 0;
@@ -32,6 +33,13 @@ export class EdgeTTSService extends ITTSProvider {
   setVoiceVi(voiceId) {
     if (voiceId && typeof voiceId === 'string') {
       this.voiceVi = voiceId.trim();
+    }
+  }
+
+  setPlaybackRate(rate) {
+    const num = Number(rate);
+    if (Number.isFinite(num)) {
+      this.playbackRate = Math.max(0.8, Math.min(1.4, num));
     }
   }
 
@@ -166,6 +174,7 @@ export class EdgeTTSService extends ITTSProvider {
       const audioSrc = `data:${mimeType};base64,${res.audioBase64}`;
       const audioEl = new Audio(audioSrc);
       audioEl.crossOrigin = 'anonymous';
+      audioEl.playbackRate = this.playbackRate || 1.0;
       this.currentAudio = audioEl;
 
       audioEl.addEventListener(

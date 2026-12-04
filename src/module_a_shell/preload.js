@@ -49,5 +49,10 @@ contextBridge.exposeInMainWorld('auraElectron', {
   openReport: (reportPath) => ipcRenderer.invoke('report:open', reportPath),
   getSavedVrm: () => ipcRenderer.invoke('vrm:get-saved'),
   pickVrmFile: () => ipcRenderer.invoke('vrm:pick-file'),
-  resetDefaultVrm: () => ipcRenderer.invoke('vrm:reset-default')
+  resetDefaultVrm: () => ipcRenderer.invoke('vrm:reset-default'),
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  saveSettings: (payload) => ipcRenderer.invoke('settings:save', payload),
+  memoryList: () => ipcRenderer.invoke('memory:list'),
+  memoryRemember: (payload) => ipcRenderer.invoke('memory:remember', payload),
+  memoryForget: (key) => ipcRenderer.invoke('memory:forget', key)
 });

@@ -40,6 +40,7 @@
         <button class="win-btn" id="btnModeExpanded" title="Mở rộng cửa sổ">🗖 Mở rộng</button>
         <button class="win-btn" id="btnModeFull" title="Phóng to toàn màn hình">⛶ Full</button>
         <button class="win-btn" id="btnCompactUi" title="Bật/Tắt chế độ giao diện gọn (ẩn bảng kỹ thuật Telemetry & Console)">✨ Gọn</button>
+        <button class="win-btn" id="btnOpenSettings" title="Mở bảng Cài đặt Aura (Giọng nói, STT, VRM mặc định, Trí nhớ dài hạn, API Keys)">⚙️</button>
         <button class="win-btn" id="btnDevTools" title="Mở/Đóng cửa sổ Console (F12)">🛠️ Log</button>
         <button class="win-btn" id="btnHideTray" title="Ẩn gọn xuống khay hệ thống (Ctrl+Shift+A để hiện lại)">📥</button>
         <button class="win-btn" id="btnMinimize" title="Thu nhỏ xuống Taskbar">➖</button>
@@ -226,6 +227,108 @@
         <div class="modal-footer">
           <button class="modal-btn secondary" id="btnRefreshLogs">🔄 Làm mới</button>
           <button class="modal-btn confirm" id="btnDoneLogs">Đóng</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL CÀI ĐẶT TRỰC QUAN (GIỌNG NÓI, STT, VRM MẶC ĐỊNH, TRÍ NHỚ DÀI HẠN, API KEYS) -->
+    <div class="modal-backdrop" id="settingsModal" style="display: none;">
+      <div class="modal-box wide interactive-ui">
+        <div class="modal-header">
+          <span class="modal-title">⚙️ Cài đặt AURA Assistant</span>
+          <button class="modal-close-btn" id="btnCloseSettingsModal">✖</button>
+        </div>
+        <div class="modal-body scrollable">
+          <div class="settings-grid">
+            <div class="settings-section">
+              <div class="settings-section-title">🔊 Giọng nói (TTS) &amp; Nghe giọng (STT)</div>
+              <div class="settings-row">
+                <label for="setVoiceVi">Giọng Tiếng Việt:</label>
+                <select id="setVoiceVi" class="settings-select">
+                  <option value="gemini:Leda">🌸 Leda (Nữ trẻ AI - Gemini)</option>
+                  <option value="gemini:Aoede">💕 Aoede (Nữ ấm áp AI - Gemini)</option>
+                  <option value="gemini:Zephyr">✨ Zephyr (Nữ tươi sáng AI - Gemini)</option>
+                  <option value="gemini:Sulafat">🎀 Sulafat (Nữ ngọt ngào AI - Gemini)</option>
+                  <option value="gemini:Kore">💎 Kore (Nữ rõ ràng AI - Gemini)</option>
+                  <option value="vi-VN-HoaiMyNeural">⚡ HoaiMy (Edge nhanh)</option>
+                  <option value="vi-VN-NamMinhNeural">🎙️ NamMinh (Nam Edge)</option>
+                </select>
+              </div>
+              <div class="settings-row">
+                <label for="setPlaybackRate">Tốc độ nói:</label>
+                <div class="settings-range-wrap">
+                  <input type="range" id="setPlaybackRate" min="0.85" max="1.30" step="0.05" value="1.00" />
+                  <span class="settings-range-val" id="setPlaybackRateVal">1.00x</span>
+                </div>
+              </div>
+              <div class="settings-row">
+                <label for="setSttProvider">Bộ nhận diện STT:</label>
+                <select id="setSttProvider" class="settings-select">
+                  <option value="auto">⚡ Auto (Ưu tiên Groq Whisper 0MB RAM)</option>
+                  <option value="groq">🚀 Chỉ Groq Whisper Cloud</option>
+                  <option value="gemini">✨ Gemini Cloud STT</option>
+                  <option value="local">💻 Local faster-whisper (Offline CPU)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-title">🌸 Nhân vật 3D VRM &amp; Cử chỉ</div>
+              <div class="settings-row">
+                <label>Model mặc định:</label>
+                <span id="setVrmName" style="flex:1;font-family:'Consolas',monospace;font-size:11.5px;color:#e0f2fe;">aura.vrm (mặc định)</span>
+              </div>
+              <div class="settings-btn-row">
+                <button type="button" class="clear-ctx-btn" id="btnSetPickVrm">📂 Chọn &amp; Lưu .vrm</button>
+                <button type="button" class="clear-ctx-btn" id="btnSetResetVrm">🔄 Về mặc định</button>
+                <button type="button" class="clear-ctx-btn" id="btnTestWave">👋 Thử vẫy tay</button>
+                <button type="button" class="clear-ctx-btn" id="btnTestCelebrate">🎉 Thử ăn mừng</button>
+              </div>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-title">🧠 Trí nhớ dài hạn (Nhớ qua mọi phiên)</div>
+              <div class="memory-list" id="settingsMemoryList">
+                <div style="color:#94a3b8;font-size:11px;">Chưa có ghi nhớ dài hạn nào.</div>
+              </div>
+              <div class="memory-add-row">
+                <select id="memCatInput" class="settings-select" style="flex:0 0 92px;">
+                  <option value="profile">Hồ sơ</option>
+                  <option value="project">Dự án</option>
+                  <option value="habit">Thói quen</option>
+                  <option value="note">Ghi chú</option>
+                </select>
+                <input type="text" id="memKeyInput" class="settings-input" style="flex:0 0 110px;" placeholder="Khoá (vd: ten)" />
+                <input type="text" id="memValInput" class="settings-input" placeholder="Nội dung Aura cần nhớ lâu dài..." />
+                <button type="button" class="clear-ctx-btn" id="btnAddMemory">➕ Lưu</button>
+              </div>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-title">🔑 API Keys (.env — để trống nếu giữ nguyên)</div>
+              <div class="settings-row">
+                <label for="setKeyGemini">Gemini Key:</label>
+                <input type="password" id="setKeyGemini" class="settings-input" autocomplete="off" placeholder="Chưa cấu hình" />
+              </div>
+              <div class="settings-row">
+                <label for="setKeyGroq">Groq Key (Free):</label>
+                <input type="password" id="setKeyGroq" class="settings-input" autocomplete="off" placeholder="Chưa cấu hình" />
+              </div>
+              <div class="settings-row">
+                <label for="setKeyOpenRouter">OpenRouter Key:</label>
+                <input type="password" id="setKeyOpenRouter" class="settings-input" autocomplete="off" placeholder="Chưa cấu hình" />
+              </div>
+              <div class="settings-row">
+                <label for="setKeyClaude">Anthropic Claude:</label>
+                <input type="password" id="setKeyClaude" class="settings-input" autocomplete="off" placeholder="Chưa cấu hình" />
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <span class="settings-status-msg" id="settingsStatusMsg"></span>
+          <button class="modal-btn secondary" id="btnCancelSettings">Đóng</button>
+          <button class="modal-btn confirm" id="btnSaveSettings">💾 Lưu cài đặt</button>
         </div>
       </div>
     </div>
@@ -1067,13 +1170,21 @@
     });
 
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && (isSynthesizing || isAuraSpeaking)) {
-        const confirmOpen = confirmModal && confirmModal.style.display !== 'none';
-        const logOpen = logModal && logModal.style.display !== 'none';
-        if (!confirmOpen && !logOpen) {
+      if (e.key === 'Escape') {
+        const settingsModalEl = document.getElementById('settingsModal');
+        if (settingsModalEl && settingsModalEl.style.display !== 'none') {
           e.preventDefault();
-          stopSpeakingNow('phím Esc');
+          settingsModalEl.style.display = 'none';
           return;
+        }
+        if (isSynthesizing || isAuraSpeaking) {
+          const confirmOpen = confirmModal && confirmModal.style.display !== 'none';
+          const logOpen = logModal && logModal.style.display !== 'none';
+          if (!confirmOpen && !logOpen) {
+            e.preventDefault();
+            stopSpeakingNow('phím Esc');
+            return;
+          }
         }
       }
       const isF9 = e.key === 'F9';
@@ -1367,6 +1478,182 @@
       logButtonClick('🛠️ Log', 'Bật/Tắt cửa sổ DevTools Console');
       if (window.auraElectron) window.auraElectron.toggleDevTools();
     });
+
+    // ========================================================================
+    // MODAL CÀI ĐẶT TRỰC QUAN (SETTINGS MODAL: TTS, STT, VRM, MEMORY, API KEYS)
+    // ========================================================================
+    const settingsModal = document.getElementById('settingsModal');
+    const btnOpenSettings = document.getElementById('btnOpenSettings');
+    const btnCloseSettingsModal = document.getElementById('btnCloseSettingsModal');
+    const btnCancelSettings = document.getElementById('btnCancelSettings');
+    const btnSaveSettings = document.getElementById('btnSaveSettings');
+    const setVoiceVi = document.getElementById('setVoiceVi');
+    const setPlaybackRate = document.getElementById('setPlaybackRate');
+    const setPlaybackRateVal = document.getElementById('setPlaybackRateVal');
+    const setSttProvider = document.getElementById('setSttProvider');
+    const setVrmName = document.getElementById('setVrmName');
+    const settingsMemoryList = document.getElementById('settingsMemoryList');
+    const memCatInput = document.getElementById('memCatInput');
+    const memKeyInput = document.getElementById('memKeyInput');
+    const memValInput = document.getElementById('memValInput');
+    const btnAddMemory = document.getElementById('btnAddMemory');
+    const setKeyGemini = document.getElementById('setKeyGemini');
+    const setKeyGroq = document.getElementById('setKeyGroq');
+    const setKeyOpenRouter = document.getElementById('setKeyOpenRouter');
+    const setKeyClaude = document.getElementById('setKeyClaude');
+    const settingsStatusMsg = document.getElementById('settingsStatusMsg');
+
+    function renderSettingsMemories(facts = []) {
+      if (!settingsMemoryList) return;
+      if (!Array.isArray(facts) || facts.length === 0) {
+        settingsMemoryList.innerHTML = '<div style="color:#94a3b8;font-size:11px;">Chưa có ghi nhớ dài hạn nào. Anh có thể thêm ở dưới hoặc nói "Nhớ giúp anh..." với Aura.</div>';
+        return;
+      }
+      settingsMemoryList.innerHTML = facts
+        .map((f) =>
+          `<div class="memory-item">` +
+            `<div><span class="memory-badge">${escapeHtml(f.category)}</span><b>${escapeHtml(f.key)}</b>: ${escapeHtml(f.value)}</div>` +
+            `<button type="button" class="memory-del-btn" data-mem-del="${escapeHtml(f.key)}" title="Xoá ghi nhớ này">🗑️</button>` +
+          `</div>`
+        )
+        .join('');
+    }
+
+    async function loadSettingsIntoModal() {
+      if (!window.auraElectron || typeof window.auraElectron.getSettings !== 'function') return;
+      const cfg = await window.auraElectron.getSettings();
+      if (!cfg) return;
+      if (setVoiceVi) setVoiceVi.value = tts.voiceVi || cfg.ttsVoiceVi || 'gemini:Leda';
+      const pr = Number(cfg.playbackRate || tts.playbackRate || 1.0);
+      tts.setPlaybackRate(pr);
+      if (setPlaybackRate) setPlaybackRate.value = pr.toFixed(2);
+      if (setPlaybackRateVal) setPlaybackRateVal.textContent = `${pr.toFixed(2)}x`;
+      if (setSttProvider) setSttProvider.value = cfg.sttProvider || 'auto';
+      if (setVrmName) setVrmName.textContent = cfg.customVrmName || 'aura.vrm (mặc định)';
+      if (setKeyGemini) { setKeyGemini.value = ''; setKeyGemini.placeholder = cfg.apiKeys?.gemini ? `Đã lưu (${cfg.apiKeys.gemini})` : 'Chưa cấu hình'; }
+      if (setKeyGroq) { setKeyGroq.value = ''; setKeyGroq.placeholder = cfg.apiKeys?.groq ? `Đã lưu (${cfg.apiKeys.groq})` : 'Chưa cấu hình (miễn phí tại console.groq.com)'; }
+      if (setKeyOpenRouter) { setKeyOpenRouter.value = ''; setKeyOpenRouter.placeholder = cfg.apiKeys?.openrouter ? `Đã lưu (${cfg.apiKeys.openrouter})` : 'Chưa cấu hình (miễn phí tại openrouter.ai)'; }
+      if (setKeyClaude) { setKeyClaude.value = ''; setKeyClaude.placeholder = cfg.apiKeys?.claude ? `Đã lưu (${cfg.apiKeys.claude})` : 'Chưa cấu hình'; }
+      renderSettingsMemories(cfg.memories || []);
+      if (settingsStatusMsg) settingsStatusMsg.textContent = '';
+    }
+
+    // Áp dụng playbackRate đã lưu ngay khi mở app
+    if (window.auraElectron && typeof window.auraElectron.getSettings === 'function') {
+      window.auraElectron.getSettings().then((cfg) => {
+        if (cfg && cfg.playbackRate) tts.setPlaybackRate(cfg.playbackRate);
+      }).catch(() => {});
+    }
+
+    if (btnOpenSettings && settingsModal) {
+      btnOpenSettings.addEventListener('click', async () => {
+        settingsModal.style.display = 'flex';
+        await loadSettingsIntoModal();
+        logButtonClick('⚙️ Cài đặt', 'Mở bảng Cài đặt trực quan');
+      });
+    }
+
+    [btnCloseSettingsModal, btnCancelSettings].forEach((b) => {
+      if (b && settingsModal) b.addEventListener('click', () => { settingsModal.style.display = 'none'; });
+    });
+
+    if (setPlaybackRate && setPlaybackRateVal) {
+      setPlaybackRate.addEventListener('input', () => {
+        const v = Number(setPlaybackRate.value || 1.0);
+        setPlaybackRateVal.textContent = `${v.toFixed(2)}x`;
+        tts.setPlaybackRate(v);
+      });
+    }
+
+    if (settingsMemoryList) {
+      settingsMemoryList.addEventListener('click', async (e) => {
+        const delBtn = e.target && e.target.closest ? e.target.closest('[data-mem-del]') : null;
+        if (!delBtn || !window.auraElectron?.memoryForget) return;
+        const key = delBtn.getAttribute('data-mem-del');
+        const res = await window.auraElectron.memoryForget(key);
+        renderSettingsMemories(res?.facts || []);
+        if (settingsStatusMsg) settingsStatusMsg.textContent = `🗑️ Đã xoá ghi nhớ "${key}".`;
+      });
+    }
+
+    if (btnAddMemory) {
+      btnAddMemory.addEventListener('click', async () => {
+        if (!window.auraElectron?.memoryRemember) return;
+        const val = (memValInput?.value || '').trim();
+        const key = (memKeyInput?.value || '').trim() || val.slice(0, 20);
+        if (!val) return;
+        const res = await window.auraElectron.memoryRemember({
+          category: memCatInput?.value || 'note',
+          key,
+          value: val
+        });
+        if (res?.ok !== false && res?.facts) {
+          renderSettingsMemories(res.facts);
+          if (memKeyInput) memKeyInput.value = '';
+          if (memValInput) memValInput.value = '';
+          if (settingsStatusMsg) settingsStatusMsg.textContent = `✅ Aura đã ghi nhớ "${res.fact?.key}".`;
+        }
+      });
+    }
+
+    document.getElementById('btnSetPickVrm')?.addEventListener('click', async () => {
+      const picked = await pickAndPersistVrmModel();
+      if (picked && picked.ok && setVrmName) {
+        setVrmName.textContent = picked.fileName;
+        if (settingsStatusMsg) settingsStatusMsg.textContent = `✅ Đã lưu VRM mặc định: ${picked.fileName}`;
+      }
+    });
+
+    document.getElementById('btnSetResetVrm')?.addEventListener('click', async () => {
+      if (window.auraElectron?.resetDefaultVrm) {
+        await window.auraElectron.resetDefaultVrm();
+      }
+      await avatar.loadModel('../../../assets/models/aura.vrm');
+      if (typeof avatar.triggerWave === 'function') avatar.triggerWave(1.4);
+      if (setVrmName) setVrmName.textContent = 'aura.vrm (mặc định)';
+      if (settingsStatusMsg) settingsStatusMsg.textContent = '🔄 Đã đặt lại Aura mặc định.';
+    });
+
+    document.getElementById('btnTestWave')?.addEventListener('click', () => {
+      if (typeof avatar.triggerWave === 'function') avatar.triggerWave(1.65);
+    });
+
+    document.getElementById('btnTestCelebrate')?.addEventListener('click', () => {
+      if (typeof avatar.triggerCelebrate === 'function') avatar.triggerCelebrate(1.35);
+    });
+
+    if (btnSaveSettings) {
+      btnSaveSettings.addEventListener('click', async () => {
+        if (!window.auraElectron?.saveSettings) return;
+        const chosenVoice = setVoiceVi?.value || tts.voiceVi;
+        const chosenRate = Number(setPlaybackRate?.value || 1.0);
+        const res = await window.auraElectron.saveSettings({
+          ttsVoiceVi: chosenVoice,
+          playbackRate: chosenRate,
+          sttProvider: setSttProvider?.value || 'auto',
+          geminiApiKey: setKeyGemini?.value || '',
+          groqApiKey: setKeyGroq?.value || '',
+          openrouterApiKey: setKeyOpenRouter?.value || '',
+          anthropicApiKey: setKeyClaude?.value || ''
+        });
+        if (res && res.ok) {
+          tts.setVoiceVi(chosenVoice);
+          tts.setPlaybackRate(chosenRate);
+          try { localStorage.setItem('aura_voice_vi', chosenVoice); } catch (_) {}
+          if (voiceViSelect) voiceViSelect.value = chosenVoice;
+          if (valVoice && voiceViSelect) {
+            valVoice.textContent = voiceViSelect.options[voiceViSelect.selectedIndex]?.textContent || chosenVoice;
+          }
+          if (res.llmStatus) updateLlmTelemetry(res.llmStatus);
+          if (settingsStatusMsg) settingsStatusMsg.textContent = '✅ Đã lưu cài đặt & áp dụng ngay!';
+          addChat('sys', `⚙️ Đã lưu cài đặt (Giọng: ${chosenVoice}, Tốc độ: ${chosenRate.toFixed(2)}x, STT: ${setSttProvider?.value}).`);
+          await loadSettingsIntoModal();
+          if (settingsStatusMsg) settingsStatusMsg.textContent = '✅ Đã lưu cài đặt & áp dụng ngay!';
+        } else if (settingsStatusMsg) {
+          settingsStatusMsg.textContent = `⚠️ Lỗi lưu: ${res?.error || 'không xác định'}`;
+        }
+      });
+    }
 
     function setCompactUiMode(enabled, persist = true) {
       document.body.classList.toggle('compact-ui', Boolean(enabled));

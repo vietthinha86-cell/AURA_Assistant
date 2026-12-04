@@ -1007,6 +1007,135 @@ ipcMain.handle('vrm:reset-default', async () => {
   return { ok: true };
 });
 
+function maskSecretKey(rawKey) {
+  const s = String(rawKey || '').trim();
+  if (!s) return '';
+  if (s.length <= 8) return '****';
+  return `${s.slice(0, 4)}...${s.slice(-4)}`;
+}
+
+function upsertEnvKeys(updates = {}) {
+  const envPath = path.join(projectRoot, '.env');
+  let text = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
+  for (const [k, rawVal] of Object.entries(updates)) {
+    if (rawVal === undefined || rawVal === null) continue;
+    const val = String(rawVal).replace(/[\r\n]/g, '').trim();
+    const re = new RegExp(`^${k}=.*$`, 'm');
+    if (re.test(text)) {
+      text = text.replace(re, `${k}=${val}`);
+    } else {
+      text = text.replace(/\s*$/, '\n') + `${k}=${val}\n`;
+    }
+    process.env[k] = val;
+  }
+  fs.writeFileSync(envPath, text, 'utf8');
+}
+
+function getPublicSettingsSnapshot() {
+  const local = readLocalSettings();
+  const router = ensureLlmRouter();
+  const customVrmPath = String(local.customVrmPath || '').trim();
+  const hasCustomVrm = Boolean(customVrmPath && fs.existsSync(customVrmPath));
+  return {
+    ttsVoiceVi: process.env.TTS_VOICE_VI || 'gemini:Leda',
+    ttsRate: process.env.TTS_RATE || '+10%',
+    ttsPitch: process.env.TTS_PITCH || '+0Hz',
+    playbackRate: Number(local.playbackRate) || 1.0,
+    sttProvider: (process.env.STT_PROVIDER || 'auto').toLowerCase().trim(),
+    defaultProvider: (process.env.DEFAULT_PROVIDER || 'auto').toLowerCase().trim(),
+    geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+    groqModel: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+    customVrmPath: hasCustomVrm ? customVrmPath : '',
+    customVrmName: hasCustomVrm ? path.basename(customVrmPath) : 'aura.vrm (mặc định)',
+    apiKeys: {
+      gemini: maskSecretKey(process.env.GEMINI_API_KEY),
+      groq: maskSecretKey(process.env.GROQ_API_KEY),
+      openrouter: maskSecretKey(process.env.OPENROUTER_API_KEY),
+      claude: maskSecretKey(process.env.ANTHROPIC_API_KEY)
+    },
+    memories: router.toolExecutor?.longTermMemory?.list() || []
+  };
+}
+
+ipcMain.handle('settings:get', async () => {
+  return getPublicSettingsSnapshot();
+});
+
+ipcMain.handle('settings:save', async (_event, payload = {}) => {
+  try {
+    const envUpdates = {};
+    if (typeof payload.ttsVoiceVi === 'string' && payload.ttsVoiceVi.trim()) {
+      envUpdates.TTS_VOICE_VI = payload.ttsVoiceVi.trim();
+    }
+    if (typeof payload.sttProvider === 'string' && ['auto', 'groq', 'gemini', 'local'].includes(payload.sttProvider.trim().toLowerCase())) {
+      envUpdates.STT_PROVIDER = payload.sttProvider.trim().toLowerCase();
+    }
+    if (typeof payload.defaultProvider === 'string' && ['auto', 'gemini', 'groq', 'openrouter', 'claude'].includes(payload.defaultProvider.trim().toLowerCase())) {
+      envUpdates.DEFAULT_PROVIDER = payload.defaultProvider.trim().toLowerCase();
+    }
+
+    // Chỉ cập nhật API key khi người dùng nhập giá trị mới thật (không phải chuỗi rỗng hay chuỗi mask)
+    const keyMap = {
+      geminiApiKey: 'GEMINI_API_KEY',
+      groqApiKey: 'GROQ_API_KEY',
+      openrouterApiKey: 'OPENROUTER_API_KEY',
+      anthropicApiKey: 'ANTHROPIC_API_KEY'
+    };
+    const updatedKeyNames = [];
+    for (const [field, envName] of Object.entries(keyMap)) {
+      const val = typeof payload[field] === 'string' ? payload[field].trim() : '';
+      if (val && !val.includes('...') && !val.startsWith('****')) {
+        envUpdates[envName] = val;
+        updatedKeyNames.push(envName);
+      }
+    }
+
+    if (Object.keys(envUpdates).length > 0) {
+      upsertEnvKeys(envUpdates);
+    }
+
+    if (payload.playbackRate !== undefined) {
+      const pr = Math.max(0.8, Math.min(1.4, Number(payload.playbackRate) || 1.0));
+      writeLocalSettings({ playbackRate: Number(pr.toFixed(2)) });
+    }
+
+    const router = ensureLlmRouter();
+    const llmStatus = router.reloadEnvConfig();
+    writeLog(
+      'SETTINGS_SAVE',
+      `Updated settings: voiceVi=${process.env.TTS_VOICE_VI} | stt=${process.env.STT_PROVIDER} | keysUpdated=[${updatedKeyNames.join(',') || 'none'}]`
+    );
+
+    return {
+      ok: true,
+      llmStatus,
+      settings: getPublicSettingsSnapshot()
+    };
+  } catch (err) {
+    writeLog('SETTINGS_SAVE_ERR', err.message);
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('memory:list', async () => {
+  const router = ensureLlmRouter();
+  return router.toolExecutor?.longTermMemory?.list() || [];
+});
+
+ipcMain.handle('memory:remember', async (_event, payload = {}) => {
+  const router = ensureLlmRouter();
+  return router.toolExecutor.longTermMemory.remember({
+    category: payload.category || 'note',
+    key: payload.key,
+    value: payload.value
+  });
+});
+
+ipcMain.handle('memory:forget', async (_event, key) => {
+  const router = ensureLlmRouter();
+  return router.toolExecutor.longTermMemory.forget(key);
+});
+
 // Mở file báo cáo HTML hoặc thư mục báo cáo bằng ứng dụng mặc định của Windows
 ipcMain.handle('report:open', async (_event, reportPath) => {
   if (!reportPath) return { success: false, error: 'Đường dẫn báo cáo rỗng' };
