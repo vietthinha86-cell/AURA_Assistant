@@ -219,6 +219,12 @@ Aura được tích hợp công cụ kiểm thử trực tiếp vạn năng **`r
   - Hỗ trợ **Groq Whisper Large-v3-Turbo** (`STT_PROVIDER=auto`) nhận diện giọng nói tiếng Việt siêu nhanh (~0.4–0.9s, **0 MB RAM local**), tự fallback sang Gemini Cloud / `faster-whisper` local khi offline.
 - **Chế Độ Giao Diện Gọn (`✨ Gọn` / `🔧 Đầy đủ`) & Markdown Code Copy:**
   - Ẩn bớt bảng Telemetry/Console kỹ thuật khi dùng hằng ngày; khung chat hỗ trợ render Markdown, khối code và nút **📋 Copy** an toàn.
+- **Trí Nhớ Dài Hạn (`remember_fact` / `forget_fact` / `list_memories`):**
+  - Tự ghi nhớ tên, cách xưng hô, dự án hay làm, thói quen và ghi chú cá nhân tại `logs/long_term_memory.json` (giữ cục bộ, không đẩy lên Git) và tự động nạp lại vào mọi bộ não AI qua mọi phiên làm việc.
+- **Cử Chỉ 3D VRM Sống Động & Lưu Model `.vrm` Mặc Định:**
+  - Hỗ trợ vẫy tay chào khi mở app, nghiêng đầu suy nghĩ khi AI xử lý, phản ứng ăn mừng khi hoàn thành công cụ, và tự động ghi nhớ file `.vrm` tuỳ chỉnh cho những lần khởi động sau.
+- **Bảng Cài Đặt Trực Quan (`⚙️`):**
+  - Chỉnh giọng Tiếng Việt, thanh trượt tốc độ đọc (`0.85x–1.30x`), chọn bộ STT (`Auto` / `Groq` / `Gemini` / `Local`), đổi/reset model `.vrm`, quản lý danh sách Trí nhớ dài hạn, và cập nhật API Keys (ẩn mask an toàn) ngay trên giao diện.
 
 ---
 
