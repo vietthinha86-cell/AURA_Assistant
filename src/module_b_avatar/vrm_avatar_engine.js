@@ -57,10 +57,16 @@ export class VRMAvatarEngine extends IAvatarProvider {
     this.blinkValue = 0;
     this.wasInWord = false;
 
-    // Nodding state
+    // Nodding & Expressive Gestures (Wave, Thinking, Celebrate)
     this.nodTimer = 0;
     this.nodDuration = 0;
     this.nodIntensity = 0;
+    this.waveTimer = 0;
+    this.waveDuration = 0;
+    this.isThinking = false;
+    this.thinkingWeight = 0;
+    this.celebrateTimer = 0;
+    this.celebrateDuration = 0;
 
     // Speaking & Hybrid Lip-Sync (WordBoundary Viseme Timeline + AnalyserNode)
     this.isSpeaking = false;
@@ -545,6 +551,32 @@ export class VRMAvatarEngine extends IAvatarProvider {
     this.nodIntensity = intensity;
   }
 
+  triggerWave(duration = 1.65) {
+    this.waveDuration = Math.max(0.8, Number(duration) || 1.65);
+    this.waveTimer = 0.001;
+    if (!this.isSpeaking) {
+      this.setEmotion(AURA_EMOTIONS.HAPPY);
+      setTimeout(() => {
+        if (!this.isSpeaking && this.waveTimer === 0 && this.currentEmotion === AURA_EMOTIONS.HAPPY) {
+          this.setEmotion(AURA_EMOTIONS.NEUTRAL);
+        }
+      }, Math.round(this.waveDuration * 1000) + 250);
+    }
+  }
+
+  setThinking(active) {
+    this.isThinking = Boolean(active);
+  }
+
+  triggerCelebrate(duration = 1.35) {
+    this.celebrateDuration = Math.max(0.7, Number(duration) || 1.35);
+    this.celebrateTimer = 0.001;
+    this.triggerNod(0.85);
+    if (!this.isSpeaking) {
+      this.setEmotion(AURA_EMOTIONS.HAPPY);
+    }
+  }
+
   getStats() {
     return {
       fps: this.currentFps,
@@ -629,7 +661,39 @@ export class VRMAvatarEngine extends IAvatarProvider {
     let desiredX = this.mouseX;
     let desiredY = this.mouseY;
 
-    if (this.isSpeaking || isMouseOnBottomPanel || mouseIdleMs > 1800) {
+    // Cập nhật trọng số trạng thái suy nghĩ (thinking head-tilt + gaze)
+    const targetThink = (this.isThinking && !this.isSpeaking) ? 1.0 : 0.0;
+    this.thinkingWeight += (targetThink - this.thinkingWeight) * Math.min(1.0, dt * 5.0);
+
+    // Cập nhật tiến trình cử chỉ vẫy tay chào (wave) & ăn mừng (celebrate)
+    let waveEnvelope = 0;
+    if (this.waveTimer > 0) {
+      this.waveTimer += dt;
+      if (this.waveTimer <= this.waveDuration) {
+        const p = this.waveTimer / this.waveDuration;
+        // Lên nhanh (20%), giữ vẫy (60%), hạ mượt (20%)
+        waveEnvelope = p < 0.2 ? (p / 0.2) : (p > 0.8 ? ((1 - p) / 0.2) : 1.0);
+        waveEnvelope = Math.sin(waveEnvelope * Math.PI * 0.5);
+      } else {
+        this.waveTimer = 0;
+      }
+    }
+
+    let celebrateEnv = 0;
+    if (this.celebrateTimer > 0) {
+      this.celebrateTimer += dt;
+      if (this.celebrateTimer <= this.celebrateDuration) {
+        const p = this.celebrateTimer / this.celebrateDuration;
+        celebrateEnv = Math.sin(p * Math.PI);
+      } else {
+        this.celebrateTimer = 0;
+      }
+    }
+
+    if (this.thinkingWeight > 0.05) {
+      desiredX = 0.24 * this.thinkingWeight;
+      desiredY = 0.16 * this.thinkingWeight;
+    } else if (this.isSpeaking || isMouseOnBottomPanel || mouseIdleMs > 1800) {
       // Nhìn thẳng giao tiếp bằng mắt (Eye Contact) với người dùng
       desiredX = this.mouseX * 0.22;
       desiredY = 0.04;
@@ -685,42 +749,58 @@ export class VRMAvatarEngine extends IAvatarProvider {
 
     const apologyPitch = this.currentEmotion === AURA_EMOTIONS.APOLOGETIC ? 0.10 : 0;
     const happyTilt = this.currentEmotion === AURA_EMOTIONS.HAPPY ? 0.04 : 0;
+    const thinkingRoll = this.thinkingWeight * 0.13;
+    const thinkingPitch = -this.thinkingWeight * 0.06;
+    const celebrateBounce = celebrateEnv * Math.sin(t * 10.5) * 0.035;
 
     const voiceEmphasisPitch = this.isSpeaking ? (this.envFast * 0.045 + Math.sin(t * 4.8) * 0.014) : 0;
     const voiceEmphasisRoll = this.isSpeaking ? Math.sin(t * 2.5) * 0.022 : 0;
 
     if (neck) {
       neck.rotation.y = this.smoothGazeX * 0.13;
-      neck.rotation.x = -this.smoothGazeY * 0.07 + apologyPitch * 0.45 + voiceEmphasisPitch * 0.35;
+      neck.rotation.x = -this.smoothGazeY * 0.07 + apologyPitch * 0.45 + voiceEmphasisPitch * 0.35 + thinkingPitch * 0.4;
+      neck.rotation.z = thinkingRoll * 0.35;
     }
     if (head) {
       head.rotation.y = this.smoothGazeX * 0.22 + Math.sin(t * 0.7) * 0.012;
-      head.rotation.x = -this.smoothGazeY * 0.11 + nodOffset + apologyPitch + voiceEmphasisPitch;
-      head.rotation.z = happyTilt + voiceEmphasisRoll + Math.sin(t * 0.9) * 0.012 - this.smoothGazeX * 0.03;
+      head.rotation.x = -this.smoothGazeY * 0.11 + nodOffset + apologyPitch + voiceEmphasisPitch + thinkingPitch + celebrateBounce;
+      head.rotation.z = happyTilt + voiceEmphasisRoll + thinkingRoll + Math.sin(t * 0.9) * 0.012 - this.smoothGazeX * 0.03;
     }
 
-    // 5. Cánh tay thả lỏng tự nhiên
+    // 5. Cánh tay thả lỏng tự nhiên + cử chỉ vẫy tay chào (right arm wave) & phản ứng vui
     const lUpper = h.getNormalizedBoneNode('leftUpperArm');
     const rUpper = h.getNormalizedBoneNode('rightUpperArm');
     const lLower = h.getNormalizedBoneNode('leftLowerArm');
     const rLower = h.getNormalizedBoneNode('rightLowerArm');
+    const rHand = h.getNormalizedBoneNode('rightHand');
 
     const breathArm = Math.sin(t * 1.9) * 0.016;
+    const celebrateArmLift = celebrateEnv * 0.18;
     if (lUpper) {
-      lUpper.rotation.z = this.armSignLeft * (1.18 + breathArm);
-      lUpper.rotation.x = 0.06;
+      lUpper.rotation.z = this.armSignLeft * (1.18 + breathArm - celebrateArmLift);
+      lUpper.rotation.x = 0.06 - celebrateArmLift * 0.3;
     }
     if (rUpper) {
-      rUpper.rotation.z = this.armSignRight * (1.18 + breathArm);
-      rUpper.rotation.x = 0.06;
+      const restZ = this.armSignRight * (1.18 + breathArm - celebrateArmLift);
+      const waveZ = this.armSignRight * (-0.35);
+      rUpper.rotation.z = restZ + (waveZ - restZ) * waveEnvelope;
+      rUpper.rotation.x = 0.06 + (-0.38 - 0.06) * waveEnvelope - celebrateArmLift * 0.3;
     }
     if (lLower) {
       lLower.rotation.z = this.armSignLeft * 0.08;
       lLower.rotation.y = -this.armSignLeft * 0.15;
     }
     if (rLower) {
-      rLower.rotation.z = this.armSignRight * 0.08;
-      rLower.rotation.y = -this.armSignRight * 0.15;
+      const restLZ = this.armSignRight * 0.08;
+      const restLY = -this.armSignRight * 0.15;
+      const waveSwing = Math.sin(t * 10.5) * 0.28;
+      const waveLZ = this.armSignRight * (-0.95 + waveSwing);
+      const waveLY = -this.armSignRight * 0.35;
+      rLower.rotation.z = restLZ + (waveLZ - restLZ) * waveEnvelope;
+      rLower.rotation.y = restLY + (waveLY - restLY) * waveEnvelope;
+    }
+    if (rHand) {
+      rHand.rotation.z = waveEnvelope * Math.sin(t * 10.5 + 0.4) * 0.22;
     }
   }
 

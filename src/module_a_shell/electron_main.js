@@ -9,7 +9,8 @@
  * - Phím tắt khẩn cấp toàn cục: Ctrl + Alt + Esc
  * ============================================================================
  */
-const { app, BrowserWindow, ipcMain, globalShortcut, screen, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut, screen, Tray, Menu, nativeImage, dialog } = require('electron');
+const { pathToFileURL } = require('url');
 const { spawn } = require('child_process');
 const readline = require('readline');
 const path = require('path');
@@ -937,6 +938,73 @@ ipcMain.on('tool:confirm_response', (_event, { id, confirmed }) => {
 ipcMain.handle('tool:get_logs', async (_event, limit) => {
   const router = ensureLlmRouter();
   return router.toolExecutor.getRecentLogs(limit || 35);
+});
+
+// Lưu/đọc cấu hình cục bộ (VRM mặc định, tốc độ đọc, tuỳ chỉnh UI) tại logs/aura_settings.json (đã gitignore)
+const localSettingsPath = path.join(projectRoot, 'logs', 'aura_settings.json');
+
+function readLocalSettings() {
+  try {
+    if (!fs.existsSync(localSettingsPath)) return {};
+    const parsed = JSON.parse(fs.readFileSync(localSettingsPath, 'utf8'));
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function writeLocalSettings(patch = {}) {
+  try {
+    const dir = path.dirname(localSettingsPath);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    const current = readLocalSettings();
+    const merged = { ...current, ...patch, updatedAt: new Date().toISOString() };
+    fs.writeFileSync(localSettingsPath, JSON.stringify(merged, null, 2), 'utf8');
+    return merged;
+  } catch (err) {
+    writeLog('SETTINGS_ERR', `Không lưu được aura_settings.json: ${err.message}`);
+    return readLocalSettings();
+  }
+}
+
+ipcMain.handle('vrm:get-saved', async () => {
+  const settings = readLocalSettings();
+  const savedPath = String(settings.customVrmPath || '').trim();
+  if (savedPath && fs.existsSync(savedPath)) {
+    return {
+      hasCustom: true,
+      filePath: savedPath,
+      fileUrl: pathToFileURL(savedPath).href,
+      fileName: path.basename(savedPath)
+    };
+  }
+  return { hasCustom: false, filePath: '', fileUrl: '', fileName: 'aura.vrm (mặc định)' };
+});
+
+ipcMain.handle('vrm:pick-file', async () => {
+  const result = await dialog.showOpenDialog(mainWindow || undefined, {
+    title: 'Chọn mô hình nhân vật 3D VRM cho Aura',
+    properties: ['openFile'],
+    filters: [{ name: 'VRM 3D Avatar', extensions: ['vrm'] }]
+  });
+  if (result.canceled || !result.filePaths || !result.filePaths.length) {
+    return { ok: false, canceled: true };
+  }
+  const chosenPath = result.filePaths[0];
+  writeLocalSettings({ customVrmPath: chosenPath });
+  writeLog('VRM_PERSIST', `Đã lưu mô hình VRM mặc định: ${chosenPath}`);
+  return {
+    ok: true,
+    filePath: chosenPath,
+    fileUrl: pathToFileURL(chosenPath).href,
+    fileName: path.basename(chosenPath)
+  };
+});
+
+ipcMain.handle('vrm:reset-default', async () => {
+  writeLocalSettings({ customVrmPath: '' });
+  writeLog('VRM_PERSIST', 'Đã đặt lại mô hình VRM về aura.vrm mặc định.');
+  return { ok: true };
 });
 
 // Mở file báo cáo HTML hoặc thư mục báo cáo bằng ứng dụng mặc định của Windows

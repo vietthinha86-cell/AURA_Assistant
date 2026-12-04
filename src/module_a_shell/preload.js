@@ -46,5 +46,8 @@ contextBridge.exposeInMainWorld('auraElectron', {
   onComputerUseState: (callback) => ipcRenderer.on('computer_use:state', (_event, data) => callback(data)),
   onScreenshotToast: (callback) => ipcRenderer.on('computer_use:screenshot_toast', () => callback()),
   onSpokenNotice: (callback) => ipcRenderer.on('computer_use:spoken_notice', (_event, data) => callback(data)),
-  openReport: (reportPath) => ipcRenderer.invoke('report:open', reportPath)
+  openReport: (reportPath) => ipcRenderer.invoke('report:open', reportPath),
+  getSavedVrm: () => ipcRenderer.invoke('vrm:get-saved'),
+  pickVrmFile: () => ipcRenderer.invoke('vrm:pick-file'),
+  resetDefaultVrm: () => ipcRenderer.invoke('vrm:reset-default')
 });
