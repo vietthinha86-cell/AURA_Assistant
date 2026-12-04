@@ -461,6 +461,53 @@ const NEUTRAL_TOOLS = Object.freeze([
       required: ['key', 'value']
     }
   },
+  {
+    name: 'remember_fact',
+    description: 'Lưu thông tin dài hạn về người dùng qua mọi phiên làm việc (tên, cách xưng hô, dự án hay làm, đường dẫn project, thói quen, ghi chú cá nhân).',
+    risk: 'safe',
+    parameters: {
+      type: 'object',
+      properties: {
+        category: {
+          type: 'string',
+          description: 'Phân loại: "profile" (tên/xưng hô), "project" (dự án/đường dẫn), "habit" (thói quen/sở thích), hoặc "note" (ghi chú)'
+        },
+        key: {
+          type: 'string',
+          description: 'Khóa ngắn gọn không dấu (ví dụ: "ten_nguoi_dung", "du_an_chinh", "phong_cach_commit")'
+        },
+        value: {
+          type: 'string',
+          description: 'Nội dung cần ghi nhớ lâu dài'
+        }
+      },
+      required: ['key', 'value']
+    }
+  },
+  {
+    name: 'forget_fact',
+    description: 'Xoá một mục thông tin dài hạn đã lưu trước đó trong trí nhớ của Aura theo khoá hoặc từ khoá.',
+    risk: 'safe',
+    parameters: {
+      type: 'object',
+      properties: {
+        key: {
+          type: 'string',
+          description: 'Khóa hoặc từ khoá của mục cần quên'
+        }
+      },
+      required: ['key']
+    }
+  },
+  {
+    name: 'list_memories',
+    description: 'Liệt kê toàn bộ thông tin dài hạn mà Aura đang nhớ về người dùng.',
+    risk: 'safe',
+    parameters: {
+      type: 'object',
+      properties: {}
+    }
+  },
   // ==========================================================================
   // BƯỚC 6: CÔNG CỤ COMPUTER-USE (NHÌN MÀN HÌNH & ĐIỀU KHIỂN CHUỘT / PHÍM)
   // ==========================================================================

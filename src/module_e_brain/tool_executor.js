@@ -22,6 +22,7 @@ const fs = require('fs');
 const https = require('https');
 const os = require('os');
 const { AuraLiveTesterService } = require('./live_tester_service');
+const { LongTermMemoryStore } = require('./long_term_memory');
 
 class AuraToolExecutor {
   constructor(projectRoot, writeLogFn, onReminderTriggerFn) {
@@ -48,6 +49,7 @@ class AuraToolExecutor {
     this.currentTestProcess = null;
     this.approvedInstallProjects = new Set();
     this.sessionBackedUpProjects = new Map();
+    this.longTermMemory = new LongTermMemoryStore(this.projectRoot, this.writeLog);
     this.liveTesterService = new AuraLiveTesterService({
       projectRoot: this.projectRoot,
       writeLog: this.writeLog,
@@ -3424,6 +3426,23 @@ class AuraToolExecutor {
           break;
         case 'save_preference':
           result = await this.executeSavePreference(args.key, args.value);
+          break;
+        case 'remember_fact':
+          result = this.longTermMemory.remember({
+            category: args.category || 'note',
+            key: args.key,
+            value: args.value
+          });
+          break;
+        case 'forget_fact':
+          result = this.longTermMemory.forget(args.key || args.query);
+          break;
+        case 'list_memories':
+          result = {
+            success: true,
+            total: this.longTermMemory.list().length,
+            facts: this.longTermMemory.list()
+          };
           break;
         case 'list_test_topics':
           result = await this.executeListTestTopics();

@@ -257,7 +257,7 @@ function checkUnsupportedAction(userText, lang = 'vi') {
  * - QUY TẮC QUAN TRỌNG VỀ TOOL: Chỉ nói "đã làm xong" khi tool trả về success: true
  *   Nếu tool thất bại hoặc bị huỷ, phải báo đúng lỗi bằng lời. Tuyệt đối không nói đã làm khi chưa làm.
  */
-function buildAuraSystemPrompt(langHint = 'auto') {
+function buildAuraSystemPrompt(langHint = 'auto', memoryBlock = '') {
   const langRule =
     langHint === 'en'
       ? 'The user just spoke/typed in English (en). You MUST reply in natural English (en).'
@@ -265,7 +265,7 @@ function buildAuraSystemPrompt(langHint = 'auto') {
         ? 'Người dùng vừa nói/gõ bằng Tiếng Việt (vi). Bạn BẮT BUỘC trả lời bằng Tiếng Việt (vi) tự nhiên, xưng "em" (hoặc "mình") và gọi người dùng thân thiện (anh/chị).'
         : 'Detect the language of the latest user message (Vietnamese "vi" or English "en") and reply in that EXACT same language.';
 
-  return [
+  const lines = [
     'You are Aura, a friendly, warm, intelligent female desktop virtual assistant on Windows.',
     'STRICT VOICE & FORMAT RULES:',
     '1. Keep every spoken answer SHORT and concise: strictly 1 to 2 sentences maximum, because your reply will be read aloud by Text-to-Speech.',
@@ -289,7 +289,8 @@ function buildAuraSystemPrompt(langHint = 'auto') {
     '4. Plain spoken text ONLY inside "reply": DO NOT use markdown (**bold**, *italic*, #, `, lists), DO NOT use emojis, and DO NOT include emotion tags inside the spoken text.',
     '5. Remember facts shared in the conversation history (such as user name, preferences, or previous instructions).',
     '6. STRICT TOOL EXECUTION & TRUTHFULNESS RULES:',
-    '   - You have access to tools: open_app, close_app, open_url, open_folder, open_file, open_live_stream, open_youtube_video, open_youtube_search, list_directory, file_search, read_file, clipboard_read, clipboard_write, set_reminder, get_preferences, save_preference, list_test_topics, run_test, get_latest_test_report, find_project, scan_project, run_in_project, edit_file, create_file, undo_last_change.',
+    '   - You have access to tools: open_app, close_app, open_url, open_folder, open_file, open_live_stream, open_youtube_video, open_youtube_search, list_directory, file_search, read_file, clipboard_read, clipboard_write, set_reminder, get_preferences, save_preference, remember_fact, forget_fact, list_memories, list_test_topics, run_test, get_latest_test_report, find_project, scan_project, run_in_project, edit_file, create_file, undo_last_change.',
+    '   - LONG-TERM MEMORY: When the user shares personal info to remember (name, nickname, favorite projects/paths, habits, rules) or asks you to remember/forget something, call remember_fact / forget_fact / list_memories immediately.',
     '   - CRITICAL CODE EDITING & AUTO-FIX RULES (edit_file, create_file, undo_last_change):',
     '     * When the user asks to "sửa code [file]", "chỉnh sửa [file]", "sửa lỗi [file]":',
     '       -> Use edit_file(path, target, replacement). Before the first edit, Aura automatically creates a Git branch aura/<time> or backs up the directory to D:\\Aura_Backups without asking. Summarize file changes and save diff to reports/.',
@@ -365,24 +366,32 @@ function buildAuraSystemPrompt(langHint = 'auto') {
     '   - High-risk operations (close_app, untrusted URLs, clipboard_write) will ask user confirmation.',
     '7. Respond ONLY with a valid JSON object matching this exact schema:',
     '{"reply": "<your strictly 1-2 sentence short plain spoken response under 12 words>", "emotion": "<one of: neutral | happy | serious | sorry>", "language": "<vi | en>"}'
-  ].join('\n');
+  ];
+  if (memoryBlock) {
+    lines.push('', memoryBlock);
+  }
+  return lines.join('\n');
 }
 
 /**
  * System prompt gọn nhẹ (~160 tokens) dành riêng cho các model free-tier bị giới hạn TPM (Groq, OpenRouter)
  */
-function buildAuraCompactSystemPrompt(langHint = 'auto') {
+function buildAuraCompactSystemPrompt(langHint = 'auto', memoryBlock = '') {
   const langRule =
     langHint === 'en'
       ? 'Reply in natural English (en).'
       : 'Trả lời HOÀN TOÀN bằng Tiếng Việt tự nhiên, thân thiện (xưng "em", gọi "anh"), trừ khi người dùng nói hoàn toàn bằng tiếng Anh.';
 
-  return [
+  const lines = [
     'You are Aura, a warm, natural Vietnamese female desktop assistant.',
     `Rules: Keep "reply" concise (1-2 short natural spoken sentences, no markdown/emojis). ${langRule}`,
     'Truthfulness: Only report an action as done if a tool actually returned success: true; otherwise state the exact failure honestly.',
     'Respond ONLY with valid JSON: {"reply": "<short plain text>", "emotion": "<neutral|happy|serious|sorry>", "language": "<vi|en>"}'
-  ].join('\n');
+  ];
+  if (memoryBlock) {
+    lines.push('', memoryBlock);
+  }
+  return lines.join('\n');
 }
 
 /**
@@ -1786,7 +1795,7 @@ class AuraLLMRouter {
       return { order: ['claude', 'groq', 'gemini', 'openrouter'], reason: 'complex_reasoning' };
     }
     const TOOL_INTENT_REGEX =
-      /\b(mở|mo|đóng|dong|tìm|tim|đọc|doc|ghi|sửa|sua|tạo|tao|hoàn tác|undo|test|kiểm tra|chạy|chay|quét|quet|youtube|livestream|live|web|api|url|http|file|thư mục|thu muc|folder|dự án|du an|project|clipboard|nhắc|nhac|hẹn|hen|chụp|chup|bấm|bam|cuộn|cuon|gõ|go|calculator|notepad|open|close|find|read|write|edit|run|check|search|play|watch|remind|click|scroll|sở thích|so thich|phim|nhạc|nhac|kênh|kenh)\b/i;
+      /\b(mở|mo|đóng|dong|tìm|tim|đọc|doc|ghi|sửa|sua|tạo|tao|hoàn tác|undo|test|kiểm tra|chạy|chay|quét|quet|youtube|livestream|live|web|api|url|http|file|thư mục|thu muc|folder|dự án|du an|project|clipboard|nhắc|nhac|hẹn|hen|chụp|chup|bấm|bam|cuộn|cuon|gõ|go|calculator|notepad|open|close|find|read|write|edit|run|check|search|play|watch|remind|click|scroll|sở thích|so thich|phim|nhạc|nhac|kênh|kenh|nhớ giúp|nho giup|ghi nhớ|ghi nho|lưu nhớ|luu nho|quên đi|quen di|quên giúp|quen giup|xoá trí nhớ|xoa tri nho|tên anh là|ten anh la|tên tôi là|ten toi la|gọi anh là|goi anh la|remember|forget|trí nhớ|tri nho)\b/i;
     if (!TOOL_INTENT_REGEX.test(text)) {
       // Hội thoại trò chuyện thường (không cần gọi tool): ưu tiên Groq siêu nhanh (~0.6s) -> Gemini (~1s)
       return { order: ['groq', 'gemini', 'openrouter', 'claude'], reason: 'fast_voice_chat' };
@@ -1994,8 +2003,9 @@ class AuraLLMRouter {
     ];
 
     const ACTION_INTENT_REGEX =
-      /\b(mở|mo|đóng|dong|tìm|tim|đọc|doc|ghi|sửa|sua|tạo|tao|hoàn tác|undo|test|kiểm tra|chạy|chay|quét|quet|youtube|livestream|live|web|api|url|http|file|thư mục|thu muc|folder|dự án|du an|project|clipboard|nhắc|nhac|hẹn|hen|chụp|chup|bấm|bam|cuộn|cuon|gõ|go|calculator|notepad|open|close|find|read|write|edit|run|check|search|play|watch|remind|click|scroll|sở thích|so thich|phim|nhạc|nhac|kênh|kenh)\b/i;
+      /\b(mở|mo|đóng|dong|tìm|tim|đọc|doc|ghi|sửa|sua|tạo|tao|hoàn tác|undo|test|kiểm tra|chạy|chay|quét|quet|youtube|livestream|live|web|api|url|http|file|thư mục|thu muc|folder|dự án|du an|project|clipboard|nhắc|nhac|hẹn|hen|chụp|chup|bấm|bam|cuộn|cuon|gõ|go|calculator|notepad|open|close|find|read|write|edit|run|check|search|play|watch|remind|click|scroll|sở thích|so thich|phim|nhạc|nhac|kênh|kenh|nhớ giúp|nho giup|ghi nhớ|ghi nho|lưu nhớ|luu nho|quên đi|quen di|quên giúp|quen giup|xoá trí nhớ|xoa tri nho|tên anh là|ten anh la|tên tôi là|ten toi la|gọi anh là|goi anh la|remember|forget|trí nhớ|tri nho)\b/i;
     const needsTools = Boolean((options.tools && options.tools.length) || ACTION_INTENT_REGEX.test(cleanUserText));
+    const memoryBlock = this.toolExecutor?.longTermMemory?.buildPromptBlock() || '';
 
     const getToolsFor = (prov) => {
       if (options.tools && options.tools.length) return options.tools;
@@ -2013,7 +2023,11 @@ class AuraLLMRouter {
       invokeFn: (prov) =>
         prov.chat(candidateMessages, getToolsFor(prov), {
           langHint: detectedInputLang,
-          systemPrompt: !needsTools ? buildAuraCompactSystemPrompt(detectedInputLang) : undefined,
+          systemPrompt: !needsTools
+            ? buildAuraCompactSystemPrompt(detectedInputLang, memoryBlock)
+            : (prov.name === 'groq' || prov.name === 'openrouter'
+              ? buildAuraCompactSystemPrompt(detectedInputLang, memoryBlock)
+              : buildAuraSystemPrompt(detectedInputLang, memoryBlock)),
           timeoutMs: options.timeoutMs || 15000
         })
     });
