@@ -225,6 +225,9 @@ Aura được tích hợp công cụ kiểm thử trực tiếp vạn năng **`r
   - Hỗ trợ vẫy tay chào khi mở app, nghiêng đầu suy nghĩ khi AI xử lý, phản ứng ăn mừng khi hoàn thành công cụ, và tự động ghi nhớ file `.vrm` tuỳ chỉnh cho những lần khởi động sau.
 - **Bảng Cài Đặt Trực Quan (`⚙️`):**
   - Chỉnh giọng Tiếng Việt, thanh trượt tốc độ đọc (`0.85x–1.30x`), chọn bộ STT (`Auto` / `Groq` / `Gemini` / `Local`), đổi/reset model `.vrm`, quản lý danh sách Trí nhớ dài hạn, và cập nhật API Keys (ẩn mask an toàn) ngay trên giao diện.
+- **Kéo-Thả File Code / Log (`📎`) & Thanh Lệnh Nhanh (Quick Actions 1-Click):**
+  - Hỗ trợ kéo-thả hoặc chọn file `.js`, `.ts`, `.py`, `.json`, `.md`, `.txt`, `.log`... vào khung chat (chặn cứng `.env` / file khoá bí mật) để Aura đọc, giải thích chi tiết bằng Markdown + nút Copy code, đồng thời tóm tắt gọn bằng giọng nói.
+  - Thanh Quick Actions 1-click ngay dưới ô chat: **👁️ Đọc lỗi màn hình**, **📋 Tóm tắt Clipboard**, **📄 Đọc file code**, **🧪 Live Test**, **⏰ Nhắc 15p**, và **🧠 Trí nhớ**.
 
 ---
 
