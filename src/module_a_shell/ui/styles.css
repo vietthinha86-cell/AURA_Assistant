@@ -1131,6 +1131,46 @@ input {
   white-space: nowrap;
 }
 
+/* Thanh lệnh nhanh 1-click (Quick Actions Bar) */
+.quick-actions-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 4px 0 1px 0;
+  scrollbar-width: none;
+}
+
+.quick-actions-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.quick-chip {
+  flex: 0 0 auto;
+  background: rgba(30, 41, 59, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  color: #e2e8f0;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s;
+}
+
+.quick-chip:hover {
+  background: rgba(14, 116, 144, 0.55);
+  border-color: #38bdf8;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.quick-chip:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
 .chat-panel.drop-active,
 .tts-panel.drop-active {
   border-color: #38bdf8 !important;

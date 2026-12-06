@@ -171,6 +171,14 @@
           <button class="tts-speak-btn" id="btnAskAi" title="Gửi câu hỏi cho bộ não Multi-Brain AI (Auto / Gemini / Groq / OpenRouter / Claude) và đọc thành tiếng">💬 Gửi AI</button>
           <button class="ctrl-btn" id="btnSpeakInput" title="Chỉ đọc nguyên văn câu vừa gõ (TTS)">🔊 Đọc</button>
         </div>
+        <div class="quick-actions-bar" id="quickActionsBar" title="Thanh lệnh nhanh 1-click cho các tác vụ hằng ngày">
+          <button type="button" class="quick-chip" data-quick-action="screen_error" title="Chụp nhanh màn hình hiện tại và nhờ Aura đọc lỗi hoặc giải thích">👁️ Đọc lỗi màn hình</button>
+          <button type="button" class="quick-chip" data-quick-action="clipboard_summary" title="Đọc nội dung đang copy trong Clipboard và tóm tắt/giải thích">📋 Tóm tắt Clipboard</button>
+          <button type="button" class="quick-chip" data-quick-action="pick_file" title="Chọn nhanh file code hoặc file log (.js, .ts, .py, .log...) để Aura review">📄 Đọc file code</button>
+          <button type="button" class="quick-chip" data-quick-action="live_test" title="Điền sẵn lệnh chạy Universal Live Tester cho web, API, dự án hoặc app desktop">🧪 Live Test</button>
+          <button type="button" class="quick-chip" data-quick-action="remind_15m" title="Đặt nhanh lời nhắc nghỉ ngơi sau 15 phút">⏰ Nhắc 15p</button>
+          <button type="button" class="quick-chip" data-quick-action="open_memory" title="Mở nhanh danh sách Trí nhớ dài hạn của Aura">🧠 Trí nhớ</button>
+        </div>
         <div class="tts-quick-row">
           <button class="tts-quick-btn" id="btnSpeakVi" title="Thử giọng nữ Tiếng Việt (vi-VN-HoaiMyNeural)">
             🇻🇳 Nói tiếng Việt
@@ -1003,6 +1011,62 @@
       textFileInput.addEventListener('change', async (e) => {
         const f = e.target.files?.[0];
         if (f) await attachTextOrCodeFile(f);
+      });
+    }
+
+    // Thanh lệnh nhanh 1-click (Quick Actions Bar)
+    const quickActionsBar = document.getElementById('quickActionsBar');
+    if (quickActionsBar) {
+      quickActionsBar.addEventListener('click', async (e) => {
+        const chip = e.target && e.target.closest ? e.target.closest('[data-quick-action]') : null;
+        if (!chip) return;
+        const action = chip.getAttribute('data-quick-action');
+        logButtonClick('⚡ Quick Action', action);
+
+        if (action === 'screen_error') {
+          if (!window.auraElectron?.captureScreenForQa) return;
+          chip.disabled = true;
+          try {
+            const shot = await window.auraElectron.captureScreenForQa();
+            if (shot && shot.success && shot.dataUrl) {
+              await askBrainAndSpeak(
+                'Hãy quan sát màn hình hiện tại: tóm tắt ngắn gọn đang mở gì, nếu thấy lỗi code/terminal/giao diện thì chỉ rõ lỗi và cách sửa.',
+                { source: 'vision', imageDataUrl: shot.dataUrl, imageLabel: `📸 Màn hình (${shot.scaledW}x${shot.scaledH})`, showUserChat: true, speak: true }
+              );
+            } else {
+              addChat('sys', `⚠️ Không thể chụp màn hình: ${shot?.error || 'lỗi không xác định'}`);
+            }
+          } finally {
+            chip.disabled = false;
+          }
+        } else if (action === 'clipboard_summary') {
+          await askBrainAndSpeak('Đọc clipboard hiện tại và tóm tắt ngắn gọn nội dung hoặc giải thích lỗi nếu có.', {
+            source: 'quick-action',
+            showUserChat: true,
+            speak: true
+          });
+        } else if (action === 'pick_file') {
+          if (textFileInput && !window._autotestSuppressFileDialog) textFileInput.click();
+        } else if (action === 'live_test') {
+          ttsInput.value = 'Chạy live test cho ';
+          ttsInput.focus();
+          ttsInput.setSelectionRange(ttsInput.value.length, ttsInput.value.length);
+        } else if (action === 'remind_15m') {
+          await askBrainAndSpeak('Đặt lời nhắc sau 15 phút: Nghỉ ngơi uống nước và kiểm tra tiến độ công việc.', {
+            source: 'quick-action',
+            showUserChat: true,
+            speak: true
+          });
+        } else if (action === 'open_memory') {
+          if (settingsModal) {
+            settingsModal.style.display = 'flex';
+            await loadSettingsIntoModal();
+            if (memValInput) {
+              memValInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              memValInput.focus();
+            }
+          }
+        }
       });
     }
 
