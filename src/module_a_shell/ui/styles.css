@@ -1084,6 +1084,53 @@ input {
   cursor: wait;
 }
 
+.file-attach-btn {
+  background: rgba(51, 65, 85, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s;
+}
+
+.file-attach-btn:hover {
+  background: rgba(71, 85, 105, 1);
+  border-color: #38bdf8;
+}
+
+.file-attach-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(99, 102, 241, 0.22);
+  border: 1px solid rgba(129, 140, 248, 0.5);
+  margin-bottom: 5px;
+}
+
+.file-attach-bar.hidden {
+  display: none;
+}
+
+.file-attach-icon {
+  font-size: 15px;
+}
+
+.file-attach-info {
+  flex: 1;
+  font-size: 11px;
+  color: #e0e7ff;
+  font-family: 'Consolas', monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .chat-panel.drop-active,
 .tts-panel.drop-active {
   border-color: #38bdf8 !important;

@@ -107,6 +107,7 @@ function parseStructuredAuraReply(rawContent, fallbackLang = 'vi') {
     const parsed = JSON.parse(jsonCandidate);
     if (parsed && typeof parsed === 'object') {
       const replyText = sanitizeSpokenText(parsed.reply || parsed.text || parsed.response || parsed.answer || '');
+      const detailText = typeof parsed.detail === 'string' ? parsed.detail.trim() : '';
       const emoObj = normalizeEmotion(parsed.emotion, replyText);
       const lang = parsed.language === 'en' || parsed.lang === 'en'
         ? 'en'
@@ -116,6 +117,7 @@ function parseStructuredAuraReply(rawContent, fallbackLang = 'vi') {
       if (replyText) {
         return {
           text: replyText,
+          detail: detailText,
           emotion: emoObj.emotion,
           avatarEmotion: emoObj.avatarEmotion,
           lang
@@ -394,6 +396,23 @@ function buildAuraCompactSystemPrompt(langHint = 'auto', memoryBlock = '') {
   return lines.join('\n');
 }
 
+function buildAuraFileReviewPrompt(langHint = 'auto', memoryBlock = '') {
+  const langRule =
+    langHint === 'en'
+      ? 'Respond in clear English (en).'
+      : 'Trả lời bằng Tiếng Việt tự nhiên, rõ ràng (xưng "em", gọi "anh").';
+  const lines = [
+    'You are Aura, a skilled female software engineer and Windows desktop assistant.',
+    `The user attached a code/log/text file inside [ATTACHED_FILE:...]. Analyze it accurately. ${langRule}`,
+    'Return ONLY a valid JSON object with this schema:',
+    '{"reply": "<1-2 concise plain spoken sentences summarizing the key finding, NO markdown/code>", "detail": "<clear concise Markdown breakdown with bullet points and fenced code snippet if fixing a bug>", "emotion": "<neutral|happy|serious|sorry>", "language": "<vi|en>"}'
+  ];
+  if (memoryBlock) {
+    lines.push('', memoryBlock);
+  }
+  return lines.join('\n');
+}
+
 /**
  * Hàm gọi HTTPS POST JSON thuần Node.js (ưu tiên IPv4 để không bị treo timeout IPv6 trên Windows)
  */
@@ -604,7 +623,7 @@ class GeminiProvider extends LLMProvider {
 
     const generationConfig = {
       temperature: 0.65,
-      maxOutputTokens: 512
+      maxOutputTokens: options.maxOutputTokens || 512
     };
 
     const bodyObj = {
@@ -671,6 +690,7 @@ class GeminiProvider extends LLMProvider {
             provider: 'gemini',
             model: activeModel,
             text: parsed.text,
+            detail: parsed.detail || '',
             emotion: parsed.emotion,
             avatarEmotion: parsed.avatarEmotion,
             lang: parsed.lang,
@@ -1013,6 +1033,7 @@ class ClaudeProvider extends LLMProvider {
         provider: 'claude',
         model: this.model,
         text: parsed.text,
+        detail: parsed.detail || '',
         emotion: parsed.emotion,
         avatarEmotion: parsed.avatarEmotion,
         lang: parsed.lang,
@@ -1340,6 +1361,7 @@ class OpenAICompatibleProvider extends LLMProvider {
         provider: this.name,
         model: res.json.model || bodyObj.model,
         text: parsed.text,
+        detail: parsed.detail || '',
         rawText: isVision ? rawText : undefined,
         emotion: parsed.emotion,
         avatarEmotion: parsed.avatarEmotion,
@@ -1371,7 +1393,7 @@ class OpenAICompatibleProvider extends LLMProvider {
       model: this.model,
       messages: openAiMessages,
       temperature: 0.65,
-      max_tokens: 512
+      max_tokens: options.maxOutputTokens || 512
     };
     if (Array.isArray(tools) && tools.length > 0) {
       bodyObj.tools = tools;
@@ -2002,12 +2024,14 @@ class AuraLLMRouter {
       { role: 'user', content: cleanUserText }
     ];
 
+    const isAttachedFileReview = cleanUserText.includes('[ATTACHED_FILE:');
     const ACTION_INTENT_REGEX =
       /\b(mở|mo|đóng|dong|tìm|tim|đọc|doc|ghi|sửa|sua|tạo|tao|hoàn tác|undo|test|kiểm tra|chạy|chay|quét|quet|youtube|livestream|live|web|api|url|http|file|thư mục|thu muc|folder|dự án|du an|project|clipboard|nhắc|nhac|hẹn|hen|chụp|chup|bấm|bam|cuộn|cuon|gõ|go|calculator|notepad|open|close|find|read|write|edit|run|check|search|play|watch|remind|click|scroll|sở thích|so thich|phim|nhạc|nhac|kênh|kenh|nhớ giúp|nho giup|ghi nhớ|ghi nho|lưu nhớ|luu nho|quên đi|quen di|quên giúp|quen giup|xoá trí nhớ|xoa tri nho|tên anh là|ten anh la|tên tôi là|ten toi la|gọi anh là|goi anh la|remember|forget|trí nhớ|tri nho)\b/i;
-    const needsTools = Boolean((options.tools && options.tools.length) || ACTION_INTENT_REGEX.test(cleanUserText));
+    const needsTools = !isAttachedFileReview && Boolean((options.tools && options.tools.length) || ACTION_INTENT_REGEX.test(cleanUserText));
     const memoryBlock = this.toolExecutor?.longTermMemory?.buildPromptBlock() || '';
 
     const getToolsFor = (prov) => {
+      if (isAttachedFileReview) return [];
       if (options.tools && options.tools.length) return options.tools;
       if (!needsTools) return [];
       if (prov.name === 'claude') return convertToolsForClaude(NEUTRAL_TOOLS);
@@ -2023,12 +2047,15 @@ class AuraLLMRouter {
       invokeFn: (prov) =>
         prov.chat(candidateMessages, getToolsFor(prov), {
           langHint: detectedInputLang,
-          systemPrompt: !needsTools
-            ? buildAuraCompactSystemPrompt(detectedInputLang, memoryBlock)
-            : (prov.name === 'groq' || prov.name === 'openrouter'
+          maxOutputTokens: isAttachedFileReview ? 1024 : 512,
+          systemPrompt: isAttachedFileReview
+            ? buildAuraFileReviewPrompt(detectedInputLang, memoryBlock)
+            : !needsTools
               ? buildAuraCompactSystemPrompt(detectedInputLang, memoryBlock)
-              : buildAuraSystemPrompt(detectedInputLang, memoryBlock)),
-          timeoutMs: options.timeoutMs || 15000
+              : (prov.name === 'groq' || prov.name === 'openrouter'
+                ? buildAuraCompactSystemPrompt(detectedInputLang, memoryBlock)
+                : buildAuraSystemPrompt(detectedInputLang, memoryBlock)),
+          timeoutMs: options.timeoutMs || (isAttachedFileReview ? 22000 : 15000)
         })
     });
 
@@ -2182,8 +2209,15 @@ class AuraLLMRouter {
     if (res.ok && res.text) {
       if (!options.skipHistory) {
         const nowTs = Date.now();
-        this.history.push({ role: 'user', content: cleanUserText, ts: nowTs });
-        this.history.push({ role: 'assistant', content: res.text, ts: nowTs });
+        // Nếu người dùng đính kèm file code/log dài, chỉ lưu tóm tắt gọn vào lịch sử tránh phình token lượt sau
+        const historyUserText = isAttachedFileReview
+          ? cleanUserText.replace(/\[ATTACHED_FILE:([^\]]+)\][\s\S]*$/m, '[$1]').trim().slice(0, 260)
+          : cleanUserText;
+        const historyAssistantText = res.detail
+          ? `${res.text}\n${res.detail.slice(0, 500)}`
+          : res.text;
+        this.history.push({ role: 'user', content: historyUserText, ts: nowTs });
+        this.history.push({ role: 'assistant', content: historyAssistantText, ts: nowTs });
         const maxMessages = this.maxTurns * 2;
         if (this.history.length > maxMessages) {
           this.history = this.history.slice(this.history.length - maxMessages);
