@@ -334,6 +334,49 @@ async function synthesizeWithGeminiTts({ id, text, voiceName, lang, emotion, tim
   throw lastErr || new Error('Gemini Neural TTS thất bại');
 }
 
+const GEMINI_TTS_WARMUP_PHRASES = [
+  'Dạ, em chào anh ạ.',
+  'Dạ vâng ạ.',
+  'Em mở cho anh rồi ạ.',
+  'Dạ em làm xong rồi ạ.',
+  'Em đã ghi nhớ cho anh rồi ạ.',
+  'Dạ, em đã đổi sang giọng mới rồi ạ!'
+];
+
+async function warmupGeminiTtsCache(voiceOverride = null) {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  const voiceVi = String(voiceOverride || process.env.TTS_VOICE_VI || 'gemini:Leda').trim();
+  if (!apiKey || !voiceVi.toLowerCase().startsWith('gemini:')) return;
+
+  let loadedFromDisk = 0;
+  let synthesizedNew = 0;
+  for (const phrase of GEMINI_TTS_WARMUP_PHRASES) {
+    try {
+      const res = await synthesizeWithGeminiTts({
+        id: `warmup_${Date.now()}`,
+        text: phrase,
+        voiceName: voiceVi,
+        lang: 'vi',
+        emotion: 'happy',
+        timeoutMs: 10000,
+        noCache: false
+      });
+      if (res && res.cached) loadedFromDisk++;
+      else synthesizedNew++;
+      // Giãn nhẹ 250ms giữa các câu mới để tránh burst rate-limit
+      if (!res?.cached) {
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    } catch (_) {
+      break;
+    }
+  }
+  writeLog(
+    'TTS_WARMUP',
+    `Gemini TTS cache warmup (${voiceVi}) done: diskHits=${loadedFromDisk} | newlyCached=${synthesizedNew}`
+  );
+}
+
 ipcMain.handle('tts:synthesize', async (_event, payload) => {
   const reqId = payload.id || `tts_${Date.now()}`;
   const rawText = (payload.text || '').trim();
@@ -2540,6 +2583,13 @@ app.whenReady().then(() => {
     toggleAuraVisibility();
   });
   writeLog('HOTKEY', `Global Hotkeys registered: Ctrl+Shift+Space=${micHotkeyOk} | Ctrl+Shift+A=${toggleWinHotkeyOk}`);
+
+  const isAutotest = process.argv.some((a) => String(a).startsWith('--autotest'));
+  if (!isAutotest) {
+    setTimeout(() => {
+      warmupGeminiTtsCache().catch(() => {});
+    }, 3500);
+  }
 
   if (process.argv.includes('--autotest-buttons')) {
     runAutomatedButtonTests();
