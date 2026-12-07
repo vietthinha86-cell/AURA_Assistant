@@ -288,10 +288,23 @@
             </div>
 
             <div class="settings-section">
-              <div class="settings-section-title">🌸 Nhân vật 3D VRM &amp; Cử chỉ</div>
+              <div class="settings-section-title">🌸 Nhân vật 3D VRM, Giao diện &amp; Khởi động</div>
               <div class="settings-row">
                 <label>Model mặc định:</label>
                 <span id="setVrmName" style="flex:1;font-family:'Consolas',monospace;font-size:11.5px;color:#e0f2fe;">aura.vrm (mặc định)</span>
+              </div>
+              <div class="settings-row">
+                <label for="setGlassOpacity">Độ mờ nền (Glass):</label>
+                <div class="settings-range-wrap">
+                  <input type="range" id="setGlassOpacity" min="0.45" max="1.00" step="0.05" value="0.86" />
+                  <span class="settings-range-val" id="setGlassOpacityVal">86%</span>
+                </div>
+              </div>
+              <div class="settings-row">
+                <label for="setAutoStart">Khởi động Windows:</label>
+                <label style="flex:1;display:flex;align-items:center;gap:6px;cursor:pointer;color:#e2e8f0;min-width:0;">
+                  <input type="checkbox" id="setAutoStart" /> 🚀 Tự mở Aura khi bật máy tính
+                </label>
               </div>
               <div class="settings-btn-row">
                 <button type="button" class="clear-ctx-btn" id="btnSetPickVrm">📂 Chọn &amp; Lưu .vrm</button>
@@ -1665,7 +1678,17 @@
     const setPlaybackRateVal = document.getElementById('setPlaybackRateVal');
     const setSttProvider = document.getElementById('setSttProvider');
     const setVrmName = document.getElementById('setVrmName');
+    const setGlassOpacity = document.getElementById('setGlassOpacity');
+    const setGlassOpacityVal = document.getElementById('setGlassOpacityVal');
+    const setAutoStart = document.getElementById('setAutoStart');
     const settingsMemoryList = document.getElementById('settingsMemoryList');
+
+    function applyGlassOpacity(op) {
+      const clamped = Math.max(0.45, Math.min(1.0, Number(op) || 0.86));
+      document.documentElement.style.setProperty('--glass-opacity', clamped.toFixed(2));
+      if (setGlassOpacity) setGlassOpacity.value = clamped.toFixed(2);
+      if (setGlassOpacityVal) setGlassOpacityVal.textContent = `${Math.round(clamped * 100)}%`;
+    }
     const memCatInput = document.getElementById('memCatInput');
     const memKeyInput = document.getElementById('memKeyInput');
     const memValInput = document.getElementById('memValInput');
@@ -1703,6 +1726,8 @@
       if (setPlaybackRateVal) setPlaybackRateVal.textContent = `${pr.toFixed(2)}x`;
       if (setSttProvider) setSttProvider.value = cfg.sttProvider || 'auto';
       if (setVrmName) setVrmName.textContent = cfg.customVrmName || 'aura.vrm (mặc định)';
+      applyGlassOpacity(cfg.glassOpacity ?? 0.86);
+      if (setAutoStart) setAutoStart.checked = Boolean(cfg.autoStart);
       if (setKeyGemini) { setKeyGemini.value = ''; setKeyGemini.placeholder = cfg.apiKeys?.gemini ? `Đã lưu (${cfg.apiKeys.gemini})` : 'Chưa cấu hình'; }
       if (setKeyGroq) { setKeyGroq.value = ''; setKeyGroq.placeholder = cfg.apiKeys?.groq ? `Đã lưu (${cfg.apiKeys.groq})` : 'Chưa cấu hình (miễn phí tại console.groq.com)'; }
       if (setKeyOpenRouter) { setKeyOpenRouter.value = ''; setKeyOpenRouter.placeholder = cfg.apiKeys?.openrouter ? `Đã lưu (${cfg.apiKeys.openrouter})` : 'Chưa cấu hình (miễn phí tại openrouter.ai)'; }
@@ -1711,11 +1736,18 @@
       if (settingsStatusMsg) settingsStatusMsg.textContent = '';
     }
 
-    // Áp dụng playbackRate đã lưu ngay khi mở app
+    // Áp dụng playbackRate & độ mờ nền đã lưu ngay khi mở app
     if (window.auraElectron && typeof window.auraElectron.getSettings === 'function') {
       window.auraElectron.getSettings().then((cfg) => {
         if (cfg && cfg.playbackRate) tts.setPlaybackRate(cfg.playbackRate);
+        if (cfg && cfg.glassOpacity !== undefined) applyGlassOpacity(cfg.glassOpacity);
       }).catch(() => {});
+    }
+
+    if (setGlassOpacity) {
+      setGlassOpacity.addEventListener('input', () => {
+        applyGlassOpacity(setGlassOpacity.value);
+      });
     }
 
     if (btnOpenSettings && settingsModal) {
@@ -1803,6 +1835,8 @@
         const res = await window.auraElectron.saveSettings({
           ttsVoiceVi: chosenVoice,
           playbackRate: chosenRate,
+          glassOpacity: setGlassOpacity ? Number(setGlassOpacity.value) : undefined,
+          autoStart: setAutoStart ? Boolean(setAutoStart.checked) : undefined,
           sttProvider: setSttProvider?.value || 'auto',
           geminiApiKey: setKeyGemini?.value || '',
           groqApiKey: setKeyGroq?.value || '',

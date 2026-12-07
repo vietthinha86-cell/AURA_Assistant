@@ -1,5 +1,6 @@
 :root {
-  --glass-bg: rgba(15, 23, 42, 0.86);
+  --glass-opacity: 0.86;
+  --glass-bg: rgba(15, 23, 42, var(--glass-opacity));
   --glass-border: rgba(56, 189, 248, 0.42);
   --accent: #38bdf8;
   --accent-pink: #f472b6;
