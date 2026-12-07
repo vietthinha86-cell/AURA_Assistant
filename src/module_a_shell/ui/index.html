@@ -310,6 +310,7 @@
                 <button type="button" class="clear-ctx-btn" id="btnSetPickVrm">📂 Chọn &amp; Lưu .vrm</button>
                 <button type="button" class="clear-ctx-btn" id="btnSetResetVrm">🔄 Về mặc định</button>
                 <button type="button" class="clear-ctx-btn" id="btnTestWave">👋 Thử vẫy tay</button>
+                <button type="button" class="clear-ctx-btn" id="btnTestPat">🫶 Thử xoa đầu</button>
                 <button type="button" class="clear-ctx-btn" id="btnTestCelebrate">🎉 Thử ăn mừng</button>
               </div>
             </div>
@@ -1821,6 +1822,53 @@
 
     document.getElementById('btnTestWave')?.addEventListener('click', () => {
       if (typeof avatar.triggerWave === 'function') avatar.triggerWave(1.65);
+    });
+
+    const PAT_REACTIONS = [
+      'Hihi, anh xoa đầu em đấy à? Em vui lắm ạ!',
+      'Hì hì, thích quá ạ! Hôm nay anh cần em giúp gì nào?'
+    ];
+    const POKE_REACTIONS = [
+      'Ớ! Anh gọi em có việc gì thế ạ?',
+      'Á! Anh làm em giật mình đó nha!'
+    ];
+    let patReactionIdx = 0;
+    let pokeReactionIdx = 0;
+
+    function triggerAvatarHeadPat() {
+      if (typeof avatar.triggerHeadPat === 'function') avatar.triggerHeadPat(1.5);
+      const line = PAT_REACTIONS[patReactionIdx++ % PAT_REACTIONS.length];
+      speechText.textContent = `🫶 ${line}`;
+      emotionLabel.textContent = emotionLabels.happy;
+      logButtonClick('🫶 Xoa đầu VRM', line);
+    }
+
+    function triggerAvatarPoke() {
+      if (typeof avatar.triggerSurprisedPoke === 'function') avatar.triggerSurprisedPoke(1.1);
+      const line = POKE_REACTIONS[pokeReactionIdx++ % POKE_REACTIONS.length];
+      speechText.textContent = `😮 ${line}`;
+      logButtonClick('👉 Chạm VRM', line);
+    }
+
+    document.getElementById('btnTestPat')?.addEventListener('click', () => {
+      triggerAvatarHeadPat();
+    });
+
+    // Tương tác trực tiếp lên nhân vật 3D VRM ở chế độ Mở rộng / Toàn màn hình (không cản xuyên chuột ở chế độ Ghim)
+    document.getElementById('auraRoot')?.addEventListener('click', (e) => {
+      const inExpandedOrFull = document.body.classList.contains('mode-expanded') || document.body.classList.contains('mode-fullscreen');
+      if (!inExpandedOrFull) return;
+      if (e.target && e.target.closest && e.target.closest('.interactive-ui, .top-bar, .bottom-dock, .telemetry-overlay, .modal-backdrop, button, input, select')) {
+        return;
+      }
+      const nx = e.clientX / Math.max(1, window.innerWidth);
+      const ny = e.clientY / Math.max(1, window.innerHeight);
+      if (nx < 0.28 || nx > 0.72 || ny < 0.08 || ny > 0.72) return;
+      if (ny < 0.40) {
+        triggerAvatarHeadPat();
+      } else {
+        triggerAvatarPoke();
+      }
     });
 
     document.getElementById('btnTestCelebrate')?.addEventListener('click', () => {

@@ -67,6 +67,10 @@ export class VRMAvatarEngine extends IAvatarProvider {
     this.thinkingWeight = 0;
     this.celebrateTimer = 0;
     this.celebrateDuration = 0;
+    this.patTimer = 0;
+    this.patDuration = 0;
+    this.pokeTimer = 0;
+    this.pokeDuration = 0;
 
     // Speaking & Hybrid Lip-Sync (WordBoundary Viseme Timeline + AnalyserNode)
     this.isSpeaking = false;
@@ -577,6 +581,36 @@ export class VRMAvatarEngine extends IAvatarProvider {
     }
   }
 
+  triggerHeadPat(duration = 1.45) {
+    this.patDuration = Math.max(0.8, Number(duration) || 1.45);
+    this.patTimer = 0.001;
+    this.pokeTimer = 0;
+    if (!this.isSpeaking) {
+      this.setEmotion(AURA_EMOTIONS.HAPPY);
+      setTimeout(() => {
+        if (!this.isSpeaking && this.patTimer === 0 && this.currentEmotion === AURA_EMOTIONS.HAPPY) {
+          this.setEmotion(AURA_EMOTIONS.NEUTRAL);
+        }
+      }, Math.round(this.patDuration * 1000) + 300);
+    }
+  }
+
+  triggerSurprisedPoke(duration = 1.1) {
+    this.pokeDuration = Math.max(0.6, Number(duration) || 1.1);
+    this.pokeTimer = 0.001;
+    this.patTimer = 0;
+    this.blinkPhase = 0;
+    this.blinkTimer = 0;
+    if (!this.isSpeaking) {
+      this.setEmotion(AURA_EMOTIONS.SURPRISED);
+      setTimeout(() => {
+        if (!this.isSpeaking && this.pokeTimer === 0 && this.currentEmotion === AURA_EMOTIONS.SURPRISED) {
+          this.setEmotion(AURA_EMOTIONS.NEUTRAL);
+        }
+      }, Math.round(this.pokeDuration * 1000) + 250);
+    }
+  }
+
   getStats() {
     return {
       fps: this.currentFps,
@@ -690,6 +724,26 @@ export class VRMAvatarEngine extends IAvatarProvider {
       }
     }
 
+    let patEnv = 0;
+    if (this.patTimer > 0) {
+      this.patTimer += dt;
+      if (this.patTimer <= this.patDuration) {
+        patEnv = Math.sin((this.patTimer / this.patDuration) * Math.PI);
+      } else {
+        this.patTimer = 0;
+      }
+    }
+
+    let pokeEnv = 0;
+    if (this.pokeTimer > 0) {
+      this.pokeTimer += dt;
+      if (this.pokeTimer <= this.pokeDuration) {
+        pokeEnv = Math.sin((this.pokeTimer / this.pokeDuration) * Math.PI);
+      } else {
+        this.pokeTimer = 0;
+      }
+    }
+
     if (this.thinkingWeight > 0.05) {
       desiredX = 0.24 * this.thinkingWeight;
       desiredY = 0.16 * this.thinkingWeight;
@@ -752,19 +806,22 @@ export class VRMAvatarEngine extends IAvatarProvider {
     const thinkingRoll = this.thinkingWeight * 0.13;
     const thinkingPitch = -this.thinkingWeight * 0.06;
     const celebrateBounce = celebrateEnv * Math.sin(t * 10.5) * 0.035;
+    const patRoll = patEnv * Math.sin(t * 7.2) * 0.11;
+    const patPitch = patEnv * 0.06;
+    const pokePitch = -pokeEnv * 0.095;
 
     const voiceEmphasisPitch = this.isSpeaking ? (this.envFast * 0.045 + Math.sin(t * 4.8) * 0.014) : 0;
     const voiceEmphasisRoll = this.isSpeaking ? Math.sin(t * 2.5) * 0.022 : 0;
 
     if (neck) {
       neck.rotation.y = this.smoothGazeX * 0.13;
-      neck.rotation.x = -this.smoothGazeY * 0.07 + apologyPitch * 0.45 + voiceEmphasisPitch * 0.35 + thinkingPitch * 0.4;
-      neck.rotation.z = thinkingRoll * 0.35;
+      neck.rotation.x = -this.smoothGazeY * 0.07 + apologyPitch * 0.45 + voiceEmphasisPitch * 0.35 + thinkingPitch * 0.4 + patPitch * 0.4 + pokePitch * 0.45;
+      neck.rotation.z = thinkingRoll * 0.35 + patRoll * 0.4;
     }
     if (head) {
       head.rotation.y = this.smoothGazeX * 0.22 + Math.sin(t * 0.7) * 0.012;
-      head.rotation.x = -this.smoothGazeY * 0.11 + nodOffset + apologyPitch + voiceEmphasisPitch + thinkingPitch + celebrateBounce;
-      head.rotation.z = happyTilt + voiceEmphasisRoll + thinkingRoll + Math.sin(t * 0.9) * 0.012 - this.smoothGazeX * 0.03;
+      head.rotation.x = -this.smoothGazeY * 0.11 + nodOffset + apologyPitch + voiceEmphasisPitch + thinkingPitch + celebrateBounce + patPitch + pokePitch;
+      head.rotation.z = happyTilt + voiceEmphasisRoll + thinkingRoll + patRoll + Math.sin(t * 0.9) * 0.012 - this.smoothGazeX * 0.03;
     }
 
     // 5. Cánh tay thả lỏng tự nhiên + cử chỉ vẫy tay chào (right arm wave) & phản ứng vui
