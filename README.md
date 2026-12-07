@@ -224,7 +224,7 @@ Aura được tích hợp công cụ kiểm thử trực tiếp vạn năng **`r
 - **Cử Chỉ 3D VRM Sống Động & Lưu Model `.vrm` Mặc Định:**
   - Hỗ trợ vẫy tay chào khi mở app, nghiêng đầu suy nghĩ khi AI xử lý, phản ứng ăn mừng khi hoàn thành công cụ, tương tác click **xoa đầu (`happy`) / chạm (`surprised`)** trực tiếp trên VRM ở chế độ Mở rộng & Toàn màn hình, và tự động ghi nhớ file `.vrm` tuỳ chỉnh cho những lần khởi động sau.
 - **Bảng Cài Đặt Trực Quan (`⚙️`):**
-  - Chỉnh giọng Tiếng Việt (tự preload cache câu phổ biến cho Gemini TTS lúc khởi động), thanh trượt tốc độ đọc (`0.85x–1.30x`), thanh chỉnh **độ mờ nền (Glass Opacity)**, tuỳ chọn **Tự khởi động cùng Windows**, chọn bộ STT (`Auto` / `Groq` / `Gemini` / `Local`), đổi/reset model `.vrm`, quản lý danh sách Trí nhớ dài hạn, và cập nhật API Keys (ẩn mask an toàn) ngay trên giao diện.
+  - Chỉnh giọng Tiếng Việt (tự preload cache câu phổ biến cho Gemini TTS lúc khởi động), thanh trượt tốc độ đọc (`0.85x–1.30x`), thanh chỉnh **độ mờ nền (Glass Opacity)**, chọn bộ STT (`Auto` / `Groq` / `Gemini` / `Local`), đổi/reset model `.vrm`, quản lý danh sách Trí nhớ dài hạn, và cập nhật API Keys (ẩn mask an toàn) ngay trên giao diện.
 - **Kéo-Thả File Code / Log (`📎`) & Thanh Lệnh Nhanh (Quick Actions 1-Click):**
   - Hỗ trợ kéo-thả hoặc chọn file `.js`, `.ts`, `.py`, `.json`, `.md`, `.txt`, `.log`... vào khung chat (chặn cứng `.env` / file khoá bí mật) để Aura đọc, giải thích chi tiết bằng Markdown + nút Copy code, đồng thời tóm tắt gọn bằng giọng nói.
   - Thanh Quick Actions 1-click ngay dưới ô chat: **👁️ Đọc lỗi màn hình**, **📋 Tóm tắt Clipboard**, **📄 Đọc file code**, **🧪 Live Test**, **⏰ Nhắc 15p**, và **🧠 Trí nhớ**.

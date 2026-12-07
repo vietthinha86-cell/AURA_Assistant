@@ -1079,10 +1079,6 @@ function getPublicSettingsSnapshot() {
   const router = ensureLlmRouter();
   const customVrmPath = String(local.customVrmPath || '').trim();
   const hasCustomVrm = Boolean(customVrmPath && fs.existsSync(customVrmPath));
-  let autoStart = false;
-  try {
-    autoStart = Boolean(app.getLoginItemSettings({ path: process.execPath, args: [projectRoot] }).openAtLogin);
-  } catch (_) {}
   const glassOpacity = Number.isFinite(Number(local.glassOpacity))
     ? Math.max(0.45, Math.min(1.0, Number(local.glassOpacity)))
     : 0.86;
@@ -1092,7 +1088,6 @@ function getPublicSettingsSnapshot() {
     ttsPitch: process.env.TTS_PITCH || '+0Hz',
     playbackRate: Number(local.playbackRate) || 1.0,
     glassOpacity,
-    autoStart,
     sttProvider: (process.env.STT_PROVIDER || 'auto').toLowerCase().trim(),
     defaultProvider: (process.env.DEFAULT_PROVIDER || 'auto').toLowerCase().trim(),
     geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
@@ -1159,19 +1154,6 @@ ipcMain.handle('settings:save', async (_event, payload = {}) => {
       writeLocalSettings(localPatch);
     }
 
-    if (typeof payload.autoStart === 'boolean') {
-      try {
-        app.setLoginItemSettings({
-          openAtLogin: payload.autoStart,
-          path: process.execPath,
-          args: [projectRoot]
-        });
-        writeLog('SETTINGS_AUTOSTART', `Windows Auto-Start set to: ${payload.autoStart}`);
-      } catch (autoErr) {
-        writeLog('SETTINGS_AUTOSTART_ERR', autoErr.message);
-      }
-    }
-
     const router = ensureLlmRouter();
     const llmStatus = router.reloadEnvConfig();
     if (envUpdates.TTS_VOICE_VI && envUpdates.TTS_VOICE_VI.toLowerCase().startsWith('gemini:')) {
@@ -1179,7 +1161,7 @@ ipcMain.handle('settings:save', async (_event, payload = {}) => {
     }
     writeLog(
       'SETTINGS_SAVE',
-      `Updated settings: voiceVi=${process.env.TTS_VOICE_VI} | stt=${process.env.STT_PROVIDER} | autoStart=${payload.autoStart} | opacity=${localPatch.glassOpacity ?? 'unchanged'} | keysUpdated=[${updatedKeyNames.join(',') || 'none'}]`
+      `Updated settings: voiceVi=${process.env.TTS_VOICE_VI} | stt=${process.env.STT_PROVIDER} | opacity=${localPatch.glassOpacity ?? 'unchanged'} | keysUpdated=[${updatedKeyNames.join(',') || 'none'}]`
     );
 
     return {
