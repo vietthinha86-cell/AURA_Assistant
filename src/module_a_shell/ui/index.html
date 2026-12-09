@@ -98,6 +98,7 @@
         <div class="speech-header">
           <span id="emotionLabel">🌸 AURA (TRẠNG THÁI: DỊU DÀNG)</span>
           <div class="speech-header-right">
+            <button class="reminder-pill hidden" id="reminderStatusPill" title="Bấm để huỷ lời nhắc gần nhất đang đếm ngược">⏰ --</button>
             <button class="stop-speak-btn" id="btnStopSpeak" title="Ngắt giọng đọc ngay lập tức (hoặc nhấn Esc)">🔇 Im lặng</button>
             <div class="lipsync-meter-wrap" title="Cường độ âm thanh AnalyserNode điều khiển khẩu hình miệng">
               <span id="lipSyncRmsLabel">LipSync: 0%</span>
@@ -846,6 +847,9 @@
       applyEmotionToUiAndAvatar(llmRes.emotion, llmRes.avatarEmotion);
       if (llmRes.ok && llmRes.lastTool && llmRes.lastTool.result?.success && avatar && typeof avatar.triggerCelebrate === 'function') {
         avatar.triggerCelebrate(1.3);
+      }
+      if (typeof refreshReminderPill === 'function') {
+        refreshReminderPill().catch(() => {});
       }
 
       const metaParts = [
@@ -2339,6 +2343,43 @@
     document.getElementById('btnDismissReminder').addEventListener('click', () => {
       document.getElementById('reminderToast').style.display = 'none';
     });
+
+    // Hiển thị pill đếm ngược lời nhắc bền vững (bấm để huỷ lời nhắc gần nhất)
+    const reminderStatusPill = document.getElementById('reminderStatusPill');
+    let nextActiveReminder = null;
+
+    async function refreshReminderPill() {
+      if (!reminderStatusPill || !window.auraElectron?.remindersList) return;
+      const list = await window.auraElectron.remindersList();
+      if (!Array.isArray(list) || list.length === 0) {
+        nextActiveReminder = null;
+        reminderStatusPill.classList.add('hidden');
+        return;
+      }
+      nextActiveReminder = list[0];
+      const minsLeft = Math.max(1, Math.ceil((nextActiveReminder.remainingSec || 0) / 60));
+      const shortMsg = String(nextActiveReminder.message || '').slice(0, 18);
+      const moreTag = list.length > 1 ? ` (+${list.length - 1})` : '';
+      reminderStatusPill.textContent = `⏰ ${minsLeft}p · ${shortMsg}${moreTag}`;
+      reminderStatusPill.title = `Nhắc lúc ${nextActiveReminder.triggerAt}: ${nextActiveReminder.message} (Bấm để huỷ)`;
+      reminderStatusPill.classList.remove('hidden');
+    }
+
+    if (reminderStatusPill) {
+      reminderStatusPill.addEventListener('click', async () => {
+        if (!nextActiveReminder || !window.auraElectron?.reminderCancel) return;
+        const target = nextActiveReminder;
+        const res = await window.auraElectron.reminderCancel(target.id);
+        if (res && res.success) {
+          addChat('sys', `🗑️ Đã huỷ lời nhắc "${target.message}" (${target.triggerAt}).`);
+        }
+        await refreshReminderPill();
+      });
+      refreshReminderPill().catch(() => {});
+      setInterval(() => {
+        if (nextActiveReminder) refreshReminderPill().catch(() => {});
+      }, 15000);
+    }
 
     // Quản lý Modal Xem Log Công cụ (btnViewLogs)
     const logModal = document.getElementById('logModal');

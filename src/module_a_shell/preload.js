@@ -54,5 +54,7 @@ contextBridge.exposeInMainWorld('auraElectron', {
   saveSettings: (payload) => ipcRenderer.invoke('settings:save', payload),
   memoryList: () => ipcRenderer.invoke('memory:list'),
   memoryRemember: (payload) => ipcRenderer.invoke('memory:remember', payload),
-  memoryForget: (key) => ipcRenderer.invoke('memory:forget', key)
+  memoryForget: (key) => ipcRenderer.invoke('memory:forget', key),
+  remindersList: () => ipcRenderer.invoke('reminders:list'),
+  reminderCancel: (id) => ipcRenderer.invoke('reminders:cancel', id)
 });

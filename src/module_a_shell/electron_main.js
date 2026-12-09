@@ -1202,6 +1202,16 @@ ipcMain.handle('memory:forget', async (_event, key) => {
   return router.toolExecutor.longTermMemory.forget(key);
 });
 
+ipcMain.handle('reminders:list', async () => {
+  const router = ensureLlmRouter();
+  return router.toolExecutor?.listActiveReminders ? router.toolExecutor.listActiveReminders() : [];
+});
+
+ipcMain.handle('reminders:cancel', async (_event, id) => {
+  const router = ensureLlmRouter();
+  return router.toolExecutor?.cancelReminder ? router.toolExecutor.cancelReminder(id) : { success: false, reminders: [] };
+});
+
 // Mở file báo cáo HTML hoặc thư mục báo cáo bằng ứng dụng mặc định của Windows
 ipcMain.handle('report:open', async (_event, reportPath) => {
   if (!reportPath) return { success: false, error: 'Đường dẫn báo cáo rỗng' };

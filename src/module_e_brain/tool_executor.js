@@ -50,6 +50,11 @@ class AuraToolExecutor {
     this.approvedInstallProjects = new Set();
     this.sessionBackedUpProjects = new Map();
     this.longTermMemory = new LongTermMemoryStore(this.projectRoot, this.writeLog);
+    this.remindersFilePath = path.join(this.projectRoot, 'logs', 'reminders.json');
+    this.persistReminders = !process.argv.some((a) => String(a).startsWith('--autotest'));
+    if (this.persistReminders) {
+      this._restorePersistedReminders();
+    }
     this.liveTesterService = new AuraLiveTesterService({
       projectRoot: this.projectRoot,
       writeLog: this.writeLog,
@@ -1652,8 +1657,92 @@ class AuraToolExecutor {
   }
 
   // ==========================================================================
-  // TOOL 9: set_reminder(minutes, message)
+  // TOOL 9: set_reminder(minutes, message) + LƯU BỀN VỮNG QUA CÁC PHIÊN
   // ==========================================================================
+  _persistReminders() {
+    if (!this.persistReminders) return;
+    try {
+      const dir = path.dirname(this.remindersFilePath);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      const serializable = Array.from(this.activeReminders.values()).map((r) => ({
+        id: r.id,
+        minutes: r.minutes,
+        message: r.message,
+        triggerAt: r.triggerAt,
+        triggerTs: r.triggerTs
+      }));
+      fs.writeFileSync(this.remindersFilePath, JSON.stringify(serializable, null, 2), 'utf8');
+    } catch (err) {
+      this.writeLog('REMINDER_PERSIST_ERR', err.message);
+    }
+  }
+
+  _scheduleReminderEntry({ id, minutes, message, triggerAt, triggerTs }) {
+    const delayMs = Math.max(1000, Number(triggerTs) - Date.now());
+    const timer = setTimeout(() => {
+      this.activeReminders.delete(id);
+      this._persistReminders();
+      this.writeLog('REMINDER_TRIGGER', `ID=${id} | Message="${message}"`);
+      this.onReminderTrigger({ id, minutes, message, triggerAt });
+    }, delayMs);
+    if (typeof timer.unref === 'function') timer.unref();
+
+    this.activeReminders.set(id, { id, timer, minutes, message, triggerAt, triggerTs });
+  }
+
+  _restorePersistedReminders() {
+    try {
+      if (!fs.existsSync(this.remindersFilePath)) return;
+      const parsed = JSON.parse(fs.readFileSync(this.remindersFilePath, 'utf8'));
+      if (!Array.isArray(parsed)) return;
+      const now = Date.now();
+      let restored = 0;
+      for (const r of parsed) {
+        if (!r || !r.id || !r.triggerTs || Number(r.triggerTs) <= now + 500) continue;
+        this._scheduleReminderEntry({
+          id: String(r.id),
+          minutes: Number(r.minutes) || 1,
+          message: String(r.message || 'Đến giờ rồi!'),
+          triggerAt: String(r.triggerAt || new Date(Number(r.triggerTs)).toLocaleTimeString('vi-VN')),
+          triggerTs: Number(r.triggerTs)
+        });
+        restored++;
+      }
+      if (restored !== parsed.length) {
+        this._persistReminders();
+      }
+      if (restored > 0) {
+        this.writeLog('REMINDER_RESTORE', `Đã khôi phục ${restored} lời nhắc đang chờ từ logs/reminders.json.`);
+      }
+    } catch (err) {
+      this.writeLog('REMINDER_RESTORE_WARN', err.message);
+    }
+  }
+
+  listActiveReminders() {
+    const now = Date.now();
+    return Array.from(this.activeReminders.values())
+      .map((r) => ({
+        id: r.id,
+        minutes: r.minutes,
+        message: r.message,
+        triggerAt: r.triggerAt,
+        triggerTs: r.triggerTs,
+        remainingSec: Math.max(0, Math.round((r.triggerTs - now) / 1000))
+      }))
+      .sort((a, b) => a.triggerTs - b.triggerTs);
+  }
+
+  cancelReminder(id) {
+    const entry = this.activeReminders.get(id);
+    if (!entry) return { success: false, reminders: this.listActiveReminders() };
+    clearTimeout(entry.timer);
+    this.activeReminders.delete(id);
+    this._persistReminders();
+    this.writeLog('REMINDER_CANCEL', `Cancelled reminder ID=${id} ("${entry.message}")`);
+    return { success: true, cancelledId: id, reminders: this.listActiveReminders() };
+  }
+
   async executeSetReminder(minutes, message) {
     const mins = Number(minutes);
     if (!Number.isFinite(mins) || mins <= 0) {
@@ -1662,15 +1751,11 @@ class AuraToolExecutor {
     const msg = String(message || 'Đến giờ rồi!').trim();
     const id = `rem_${Date.now()}_${++this.reminderCounter}`;
     const delayMs = Math.round(mins * 60 * 1000);
-    const triggerAt = new Date(Date.now() + delayMs).toLocaleTimeString('vi-VN');
+    const triggerTs = Date.now() + delayMs;
+    const triggerAt = new Date(triggerTs).toLocaleTimeString('vi-VN');
 
-    const timer = setTimeout(() => {
-      this.activeReminders.delete(id);
-      this.writeLog('REMINDER_TRIGGER', `ID=${id} | Message="${msg}"`);
-      this.onReminderTrigger({ id, minutes: mins, message: msg, triggerAt });
-    }, delayMs);
-
-    this.activeReminders.set(id, { id, timer, minutes: mins, message: msg, triggerAt });
+    this._scheduleReminderEntry({ id, minutes: mins, message: msg, triggerAt, triggerTs });
+    this._persistReminders();
 
     return {
       success: true,
@@ -1678,6 +1763,7 @@ class AuraToolExecutor {
       minutes: mins,
       message: msg,
       triggerAt,
+      triggerTs,
       systemMessage: `Đã đặt lời nhắc: "${msg}" sau ${mins} phút (lúc ${triggerAt}).`
     };
   }
