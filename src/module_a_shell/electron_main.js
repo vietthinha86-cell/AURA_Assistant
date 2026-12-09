@@ -1212,6 +1212,40 @@ ipcMain.handle('reminders:cancel', async (_event, id) => {
   return router.toolExecutor?.cancelReminder ? router.toolExecutor.cancelReminder(id) : { success: false, reminders: [] };
 });
 
+ipcMain.handle('chat:export-md', async (_event, payload = {}) => {
+  try {
+    const messages = Array.isArray(payload.messages) ? payload.messages : [];
+    const reportsDir = path.join(projectRoot, 'reports');
+    if (!fs.existsSync(reportsDir)) fs.mkdirSync(reportsDir, { recursive: true });
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    const fileName = `chat_export_${stamp}.md`;
+    const filePath = path.join(reportsDir, fileName);
+
+    const lines = [
+      `# AURA Assistant — Lịch sử hội thoại`,
+      ``,
+      `- **Xuất lúc:** ${now.toLocaleString('vi-VN')}`,
+      `- **Tổng số tin nhắn:** ${messages.length}`,
+      ``,
+      `---`,
+      ``
+    ];
+    for (const m of messages) {
+      const who = m.kind === 'user' ? '### 🧑 Bạn' : m.kind === 'aura' ? '### 🌸 Aura' : '### ℹ️ Hệ thống';
+      const meta = m.meta ? ` *(${m.meta})*` : '';
+      lines.push(`${who}${meta}`, '', String(m.text || '').trim(), '');
+    }
+    fs.writeFileSync(filePath, lines.join('\n'), 'utf8');
+    writeLog('CHAT_EXPORT', `Exported ${messages.length} messages to ${filePath}`);
+    return { ok: true, filePath, fileName, count: messages.length };
+  } catch (err) {
+    writeLog('CHAT_EXPORT_ERR', err.message);
+    return { ok: false, error: err.message };
+  }
+});
+
 // Mở file báo cáo HTML hoặc thư mục báo cáo bằng ứng dụng mặc định của Windows
 ipcMain.handle('report:open', async (_event, reportPath) => {
   if (!reportPath) return { success: false, error: 'Đường dẫn báo cáo rỗng' };

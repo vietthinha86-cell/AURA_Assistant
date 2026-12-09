@@ -494,6 +494,36 @@ input {
   padding-right: 2px;
 }
 
+.chat-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.chat-search-bar.hidden {
+  display: none;
+}
+
+.chat-search-input {
+  flex: 1;
+  background: rgba(2, 6, 23, 0.8);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #f8fafc;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  outline: none;
+}
+
+.chat-search-count {
+  font-size: 10px;
+  font-family: 'Consolas', monospace;
+  color: #7dd3fc;
+  white-space: nowrap;
+}
+
 .chat-msg {
   font-size: 12px;
   line-height: 1.38;

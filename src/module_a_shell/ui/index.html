@@ -115,6 +115,12 @@
 
       <!-- Bước 3 & 4: Khung chat hội thoại thông minh + nút Bật/Tắt giọng nói rảnh tay + Xoá ngữ cảnh -->
       <div class="chat-panel" id="chatPanel">
+        <div class="chat-search-bar hidden" id="chatSearchBar">
+          <input type="text" id="chatSearchInput" class="chat-search-input" placeholder="🔍 Tìm kiếm trong cuộc trò chuyện (Ctrl+F)..." />
+          <span class="chat-search-count" id="chatSearchCount"></span>
+          <button type="button" class="quick-chip" id="btnExportChatMd" title="Xuất toàn bộ cuộc trò chuyện hiện tại ra file Markdown (.md)">💾 Xuất .md</button>
+          <button type="button" class="image-attach-clear" id="btnCloseChatSearch" title="Đóng thanh tìm kiếm">✖</button>
+        </div>
         <div class="chat-log" id="chatLog">
           <div class="chat-msg sys">Bấm 🎤 (hoặc <b>F9</b> / toàn cục <b>Ctrl+Shift+Space</b>) để nói chuyện, bấm <b>👁️</b> hoặc dán ảnh <b>Ctrl+V</b> để hỏi về màn hình, hoặc gõ bên dưới hỏi <b>Aura AI</b>.</div>
         </div>
@@ -179,6 +185,7 @@
           <button type="button" class="quick-chip" data-quick-action="live_test" title="Điền sẵn lệnh chạy Universal Live Tester cho web, API, dự án hoặc app desktop">🧪 Live Test</button>
           <button type="button" class="quick-chip" data-quick-action="remind_15m" title="Đặt nhanh lời nhắc nghỉ ngơi sau 15 phút">⏰ Nhắc 15p</button>
           <button type="button" class="quick-chip" data-quick-action="open_memory" title="Mở nhanh danh sách Trí nhớ dài hạn của Aura">🧠 Trí nhớ</button>
+          <button type="button" class="quick-chip" data-quick-action="search_export" title="Tìm kiếm tin nhắn trong khung chat hoặc xuất ra file Markdown (.md) (Phím tắt: Ctrl+F)">🔍 Tìm / Xuất .md</button>
         </div>
         <div class="tts-quick-row">
           <button class="tts-quick-btn" id="btnSpeakVi" title="Thử giọng nữ Tiếng Việt (vi-VN-HoaiMyNeural)">
@@ -1130,6 +1137,70 @@
               memValInput.focus();
             }
           }
+        } else if (action === 'search_export') {
+          toggleChatSearchBar();
+        }
+      });
+    }
+
+    // Tìm kiếm lịch sử trong khung chat (Ctrl+F) & Xuất file Markdown (.md)
+    const chatSearchBar = document.getElementById('chatSearchBar');
+    const chatSearchInput = document.getElementById('chatSearchInput');
+    const chatSearchCount = document.getElementById('chatSearchCount');
+    const btnExportChatMd = document.getElementById('btnExportChatMd');
+    const btnCloseChatSearch = document.getElementById('btnCloseChatSearch');
+
+    function filterChatMessages(query = '') {
+      const q = String(query || '').trim().toLowerCase();
+      const items = Array.from(chatLog.querySelectorAll('.chat-msg'));
+      let matched = 0;
+      for (const el of items) {
+        const text = (el.textContent || '').toLowerCase();
+        const show = !q || text.includes(q);
+        el.style.display = show ? '' : 'none';
+        if (show) matched++;
+      }
+      if (chatSearchCount) {
+        chatSearchCount.textContent = q ? `${matched}/${items.length}` : '';
+      }
+    }
+
+    function toggleChatSearchBar(forceOpen = null) {
+      if (!chatSearchBar) return;
+      const shouldOpen = forceOpen !== null ? Boolean(forceOpen) : chatSearchBar.classList.contains('hidden');
+      chatSearchBar.classList.toggle('hidden', !shouldOpen);
+      if (shouldOpen && chatSearchInput) {
+        chatSearchInput.focus();
+        chatSearchInput.select();
+      } else {
+        if (chatSearchInput) chatSearchInput.value = '';
+        filterChatMessages('');
+      }
+    }
+
+    if (chatSearchInput) {
+      chatSearchInput.addEventListener('input', () => filterChatMessages(chatSearchInput.value));
+    }
+    if (btnCloseChatSearch) {
+      btnCloseChatSearch.addEventListener('click', () => toggleChatSearchBar(false));
+    }
+    if (btnExportChatMd) {
+      btnExportChatMd.addEventListener('click', async () => {
+        if (!window.auraElectron?.exportChatMarkdown) return;
+        const messages = Array.from(chatLog.querySelectorAll('.chat-msg')).map((el) => ({
+          kind: el.classList.contains('user') ? 'user' : el.classList.contains('aura') ? 'aura' : 'sys',
+          meta: el.querySelector('.chat-meta')?.textContent || '',
+          text: el.querySelector('.chat-text')?.textContent || el.textContent || ''
+        }));
+        const res = await window.auraElectron.exportChatMarkdown({ messages });
+        if (res && res.ok) {
+          addChat('sys', `💾 Đã xuất ${res.count} tin nhắn ra reports/${res.fileName}`);
+          logButtonClick('💾 Xuất .md', res.filePath);
+          if (window.auraElectron.openReport) {
+            window.auraElectron.openReport(res.filePath).catch(() => {});
+          }
+        } else {
+          addChat('sys', `⚠️ Không xuất được file .md: ${res?.error || 'lỗi không xác định'}`);
         }
       });
     }
@@ -1439,7 +1510,17 @@
     });
 
     window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        toggleChatSearchBar(true);
+        return;
+      }
       if (e.key === 'Escape') {
+        if (chatSearchBar && !chatSearchBar.classList.contains('hidden')) {
+          e.preventDefault();
+          toggleChatSearchBar(false);
+          return;
+        }
         const settingsModalEl = document.getElementById('settingsModal');
         if (settingsModalEl && settingsModalEl.style.display !== 'none') {
           e.preventDefault();
