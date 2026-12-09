@@ -285,6 +285,16 @@
                   <option value="local">💻 Local faster-whisper (Offline CPU)</option>
                 </select>
               </div>
+              <div class="settings-row">
+                <label for="setWakeWordEnabled">Gọi tên Wake Word:</label>
+                <label style="flex:1;display:flex;align-items:center;gap:6px;cursor:pointer;color:#e2e8f0;min-width:0;">
+                  <input type="checkbox" id="setWakeWordEnabled" /> 📣 Chỉ phản hồi khi gọi tên (bỏ qua tạp âm phòng)
+                </label>
+              </div>
+              <div class="settings-row">
+                <label for="setWakeWordPhrase">Từ đánh thức:</label>
+                <input type="text" id="setWakeWordPhrase" class="settings-input" placeholder="Aura ơi" value="Aura ơi" />
+              </div>
             </div>
 
             <div class="settings-section">
@@ -467,6 +477,48 @@
     let lastTtsResult = null;
     let pendingImageAttachment = null;
     let pendingFileAttachment = null;
+    let wakeWordEnabled = false;
+    let wakeWordPhrase = 'Aura ơi';
+    let wakeAwakeUntil = 0;
+
+    function normalizeViText(str) {
+      return String(str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/[^\w\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function extractWakeCommand(rawText, customPhrase = 'Aura ơi') {
+      const text = String(rawText || '').trim();
+      if (!text) return { matched: false, command: '' };
+      const normCustom = normalizeViText(customPhrase);
+      const candidates = [
+        normCustom,
+        'aura oi',
+        'hey aura',
+        'ok aura',
+        'nay aura',
+        'e aura',
+        'aura'
+      ].filter((c, i, arr) => c && arr.indexOf(c) === i);
+
+      const normText = normalizeViText(text);
+      for (const phrase of candidates) {
+        const idx = normText.indexOf(phrase);
+        if (idx >= 0 && idx <= 12) {
+          // Cắt phần từ đánh thức ở đầu câu gốc (tính theo số từ tương ứng)
+          const prefixWords = normText.slice(0, idx + phrase.length).split(' ').filter(Boolean).length;
+          const origWords = text.split(/\s+/).filter(Boolean);
+          const rest = origWords.slice(prefixWords).join(' ').replace(/^[,.:;!?–\-]+\s*/, '').trim();
+          return { matched: true, command: rest };
+        }
+      }
+      return { matched: false, command: text };
+    }
 
     function updateStopSpeakButton() {
       if (!btnStopSpeak) return;
@@ -1259,31 +1311,73 @@
     eventBus.on('stt:result', async (res) => {
       if (!res.text) {
         if (res.source === 'mic') {
-          sttStatusEl.textContent = stt.isConversationActive ? 'Đang lắng nghe…' : 'Mic: đang tắt';
+          sttStatusEl.textContent = stt.isConversationActive
+            ? (wakeWordEnabled && Date.now() >= wakeAwakeUntil ? `Chờ gọi "${wakeWordPhrase}"…` : 'Đang lắng nghe…')
+            : 'Mic: đang tắt';
         }
         return;
       }
+
+      let finalSpokenText = res.text;
+      if (res.source === 'mic' && wakeWordEnabled) {
+        const now = Date.now();
+        const isAwakeWindow = now < wakeAwakeUntil;
+        const wakeCheck = extractWakeCommand(res.text, wakeWordPhrase);
+
+        if (!wakeCheck.matched && !isAwakeWindow) {
+          sttStatusEl.textContent = `Chờ gọi "${wakeWordPhrase}"…`;
+          logButtonClick('STT_WAKE_IGNORE', `Bỏ qua tạp âm/hội thoại nền: "${res.text}"`);
+          return;
+        }
+
+        // Đã gọi đúng tên hoặc đang trong cửa sổ hội thoại nối tiếp 18 giây
+        wakeAwakeUntil = now + 18000;
+        if (wakeCheck.matched && !wakeCheck.command) {
+          addChat('user', res.text, `📣 Wake Word · STT ${res.releaseToTextMs}ms`);
+          addChat('aura', 'Dạ, em nghe ạ! Anh cần em giúp gì nào?', '📣 Đã thức giấc (18s)');
+          speechText.textContent = 'Dạ, em nghe ạ! Anh cần em giúp gì nào?';
+          applyEmotionToUiAndAvatar('happy', 'happy');
+          if (typeof avatar.triggerWave === 'function') avatar.triggerWave(1.3);
+          if (chkEcho.checked) {
+            stt.setPausedForReply(true);
+            try {
+              await speakWithTts('Dạ, em nghe ạ!', 'vi', '📣 Wake Word', 'happy');
+            } finally {
+              stt.setPausedForReply(false);
+              sttStatusEl.textContent = stt.isConversationActive ? 'Đang lắng nghe…' : 'Mic: đang tắt';
+            }
+          }
+          return;
+        }
+        if (wakeCheck.matched && wakeCheck.command) {
+          finalSpokenText = wakeCheck.command;
+        }
+      }
+
       addChat(
         'user',
-        res.text,
+        finalSpokenText,
         `${String(res.lang).toUpperCase()} ${Math.round((res.langProb || 0) * 100)}% · STT ${res.releaseToTextMs}ms`
       );
       sttStatusEl.textContent = `Nghe được (${res.lang}) trong ${res.releaseToTextMs}ms`;
-      speechText.textContent = `🎤 ${res.text}`;
+      speechText.textContent = `🎤 ${finalSpokenText}`;
       logButtonClick(
         'STT_RESULT',
-        `lang=${res.lang}(${res.langProb}) | release→text=${res.releaseToTextMs}ms | whisper=${res.transcribeMs}ms | "${res.text}"`
+        `lang=${res.lang}(${res.langProb}) | release→text=${res.releaseToTextMs}ms | whisper=${res.transcribeMs}ms | "${finalSpokenText}"`
       );
 
       // Bước 4: Nếu câu nói đến từ Micro thực tế, tự động gửi qua Bộ não AI (LLM) -> TTS + Lip-Sync + Biểu cảm
       if (res.source === 'mic') {
-        await askBrainAndSpeak(res.text, {
+        await askBrainAndSpeak(finalSpokenText, {
           source: 'voice-mic',
           lang: res.lang || 'auto',
           sttLatencyMs: res.releaseToTextMs || res.transcribeMs || 0,
           showUserChat: false,
           speak: chkEcho.checked
         });
+        if (wakeWordEnabled) {
+          wakeAwakeUntil = Date.now() + 18000;
+        }
       }
     });
 
@@ -1672,6 +1766,8 @@
     const setPlaybackRate = document.getElementById('setPlaybackRate');
     const setPlaybackRateVal = document.getElementById('setPlaybackRateVal');
     const setSttProvider = document.getElementById('setSttProvider');
+    const setWakeWordEnabled = document.getElementById('setWakeWordEnabled');
+    const setWakeWordPhrase = document.getElementById('setWakeWordPhrase');
     const setVrmName = document.getElementById('setVrmName');
     const setGlassOpacity = document.getElementById('setGlassOpacity');
     const setGlassOpacityVal = document.getElementById('setGlassOpacityVal');
@@ -1719,6 +1815,10 @@
       if (setPlaybackRate) setPlaybackRate.value = pr.toFixed(2);
       if (setPlaybackRateVal) setPlaybackRateVal.textContent = `${pr.toFixed(2)}x`;
       if (setSttProvider) setSttProvider.value = cfg.sttProvider || 'auto';
+      wakeWordEnabled = Boolean(cfg.wakeWordEnabled);
+      wakeWordPhrase = cfg.wakeWordPhrase || 'Aura ơi';
+      if (setWakeWordEnabled) setWakeWordEnabled.checked = wakeWordEnabled;
+      if (setWakeWordPhrase) setWakeWordPhrase.value = wakeWordPhrase;
       if (setVrmName) setVrmName.textContent = cfg.customVrmName || 'aura.vrm (mặc định)';
       applyGlassOpacity(cfg.glassOpacity ?? 0.86);
       if (setKeyGemini) { setKeyGemini.value = ''; setKeyGemini.placeholder = cfg.apiKeys?.gemini ? `Đã lưu (${cfg.apiKeys.gemini})` : 'Chưa cấu hình'; }
@@ -1729,11 +1829,13 @@
       if (settingsStatusMsg) settingsStatusMsg.textContent = '';
     }
 
-    // Áp dụng playbackRate & độ mờ nền đã lưu ngay khi mở app
+    // Áp dụng playbackRate, độ mờ nền & Wake Word đã lưu ngay khi mở app
     if (window.auraElectron && typeof window.auraElectron.getSettings === 'function') {
       window.auraElectron.getSettings().then((cfg) => {
         if (cfg && cfg.playbackRate) tts.setPlaybackRate(cfg.playbackRate);
         if (cfg && cfg.glassOpacity !== undefined) applyGlassOpacity(cfg.glassOpacity);
+        if (cfg && cfg.wakeWordEnabled !== undefined) wakeWordEnabled = Boolean(cfg.wakeWordEnabled);
+        if (cfg && cfg.wakeWordPhrase) wakeWordPhrase = cfg.wakeWordPhrase;
       }).catch(() => {});
     }
 
@@ -1877,6 +1979,8 @@
           playbackRate: chosenRate,
           glassOpacity: setGlassOpacity ? Number(setGlassOpacity.value) : undefined,
           sttProvider: setSttProvider?.value || 'auto',
+          wakeWordEnabled: setWakeWordEnabled ? Boolean(setWakeWordEnabled.checked) : undefined,
+          wakeWordPhrase: setWakeWordPhrase?.value?.trim() || 'Aura ơi',
           geminiApiKey: setKeyGemini?.value || '',
           groqApiKey: setKeyGroq?.value || '',
           openrouterApiKey: setKeyOpenRouter?.value || '',
@@ -1885,6 +1989,8 @@
         if (res && res.ok) {
           tts.setVoiceVi(chosenVoice);
           tts.setPlaybackRate(chosenRate);
+          if (setWakeWordEnabled) wakeWordEnabled = Boolean(setWakeWordEnabled.checked);
+          if (setWakeWordPhrase && setWakeWordPhrase.value.trim()) wakeWordPhrase = setWakeWordPhrase.value.trim();
           try { localStorage.setItem('aura_voice_vi', chosenVoice); } catch (_) {}
           if (voiceViSelect) voiceViSelect.value = chosenVoice;
           if (valVoice && voiceViSelect) {

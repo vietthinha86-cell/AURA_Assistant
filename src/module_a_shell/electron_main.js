@@ -1088,6 +1088,8 @@ function getPublicSettingsSnapshot() {
     ttsPitch: process.env.TTS_PITCH || '+0Hz',
     playbackRate: Number(local.playbackRate) || 1.0,
     glassOpacity,
+    wakeWordEnabled: String(process.env.WAKE_WORD_ENABLED || 'false').toLowerCase() === 'true',
+    wakeWordPhrase: process.env.WAKE_WORD_PHRASE || 'Aura ơi',
     sttProvider: (process.env.STT_PROVIDER || 'auto').toLowerCase().trim(),
     defaultProvider: (process.env.DEFAULT_PROVIDER || 'auto').toLowerCase().trim(),
     geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
@@ -1116,6 +1118,12 @@ ipcMain.handle('settings:save', async (_event, payload = {}) => {
     }
     if (typeof payload.sttProvider === 'string' && ['auto', 'groq', 'gemini', 'local'].includes(payload.sttProvider.trim().toLowerCase())) {
       envUpdates.STT_PROVIDER = payload.sttProvider.trim().toLowerCase();
+    }
+    if (typeof payload.wakeWordEnabled === 'boolean') {
+      envUpdates.WAKE_WORD_ENABLED = payload.wakeWordEnabled ? 'true' : 'false';
+    }
+    if (typeof payload.wakeWordPhrase === 'string' && payload.wakeWordPhrase.trim()) {
+      envUpdates.WAKE_WORD_PHRASE = payload.wakeWordPhrase.trim().slice(0, 40);
     }
     if (typeof payload.defaultProvider === 'string' && ['auto', 'gemini', 'groq', 'openrouter', 'claude'].includes(payload.defaultProvider.trim().toLowerCase())) {
       envUpdates.DEFAULT_PROVIDER = payload.defaultProvider.trim().toLowerCase();
